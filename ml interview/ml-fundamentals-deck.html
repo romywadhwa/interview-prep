@@ -1284,11 +1284,12 @@ function show(i) {
 /* ============================ themes ============================
    Presets are complete looks (CSS blocks at the top). Custom colours are
    layered on top as inline CSS variables and saved in localStorage.     */
-const THEME_KEY = 'mlDeckTheme';
+const THEME_KEY = 'mlDeckTheme-v2';                   // v2: default changed to Light, so older saved 'auto' values are ignored
+const DEFAULT_THEME = { preset: 'light' };
 const PRESETS = [                                       // id, label, preview page colour, preview slide colour
   ['auto', 'Auto', '#f4f3f0', '#111110'], ['light', 'Light', '#f4f3f0', '#fcfcfb'], ['dark', 'Dark', '#111110', '#1a1a19'],
   ['sepia', 'Sepia', '#ebe1cf', '#faf4e8'], ['midnight', 'Midnight', '#070d1a', '#0f1729']];
-let theme = { preset: 'auto' };
+let theme = { ...DEFAULT_THEME };
 try { theme = Object.assign(theme, JSON.parse(localStorage.getItem(THEME_KEY) || '{}')); } catch (e) {}
 
 const isDarkHex = h => {
@@ -1298,7 +1299,7 @@ const isDarkHex = h => {
 const presetIsDark = p => p === 'dark' || p === 'midnight' ||
   (p === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
 
-function applyTheme() {
+function applyTheme(save = true) {
   const root = document.documentElement, st = document.body.style;
   if (theme.preset === 'auto') delete root.dataset.theme; else root.dataset.theme = theme.preset;
   ['--page', '--surface-1', '--surface-2', '--border', '--accent'].forEach(v => st.removeProperty(v));
@@ -1309,7 +1310,7 @@ function applyTheme() {
     st.setProperty('--border', `color-mix(in srgb, ${theme.slide} 82%, var(--text-primary))`);
   }
   if (theme.accent) st.setProperty('--accent', theme.accent);
-  try { localStorage.setItem(THEME_KEY, JSON.stringify(theme)); } catch (e) {}
+  if (save) try { localStorage.setItem(THEME_KEY, JSON.stringify(theme)); } catch (e) {}
   syncThemePanel();
 }
 function syncThemePanel() {
@@ -1337,14 +1338,14 @@ function syncThemePanel() {
     if (isDarkHex(theme.slide) !== presetIsDark(theme.preset)) theme.preset = isDarkHex(theme.slide) ? 'dark' : 'light';
     applyTheme();
   });
-  document.getElementById('theme-reset').onclick = () => { theme = { preset: 'auto' }; applyTheme(); };
+  document.getElementById('theme-reset').onclick = () => { theme = { ...DEFAULT_THEME }; applyTheme(); };
   const panel = document.getElementById('theme-panel'), btn = document.getElementById('theme-btn');
   btn.onclick = e => { e.stopPropagation(); panel.classList.toggle('open'); syncThemePanel(); };
   document.addEventListener('click', e => {
     if (panel.classList.contains('open') && !panel.contains(e.target)) panel.classList.remove('open');
   });
 })();
-applyTheme();
+applyTheme(false);                                    // only save when the user actually changes something
 
 document.getElementById('home').onclick = () => show(slides.findIndex(s => s.dataset.id === 'index'));
 document.getElementById('reload').onclick = () => location.reload();   // the URL hash keeps the current slide

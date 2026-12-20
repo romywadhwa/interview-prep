@@ -16,7 +16,7 @@ Double-click `ml-fundamentals-deck.html`, or open it in any modern browser (Chro
 | Jump to the **Index** | `I` or the ☰ button. Every entry on the index slide is a link. |
 | Refresh (stays on the current slide) | `R` or ↻ |
 | Dark / light mode | `D` |
-| Change theme (presets: Auto, Light, Dark, Sepia, Midnight; custom page / slide / accent colours) | `T` or the 🎨 Theme button. Saved in your browser; "Reset to default" undoes it. |
+| Change theme (presets: Light *(default)*, Auto, Dark, Sepia, Midnight; custom page / slide / accent colours) | `T` or the 🎨 Theme button. Saved in your browser; "Reset to default" goes back to Light. |
 | Zoom a diagram | Scroll or pinch on it. Drag to pan, double-click to reset, ⤢ to expand to the full slide, `Esc` to close. |
 | Expand / collapse a tree branch | Click a category node |
 | Link to a slide | Use its id in the URL, e.g. `ml-fundamentals-deck.html#bagging` or `#roc-auc`. Numbers work too (`#7`). |
