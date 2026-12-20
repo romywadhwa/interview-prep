@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML Interview Prep — Part 1: Paradigms, Ensembles & Evaluation</title>
+<!--
+  HOW TO EXTEND THIS DECK
+  -----------------------
+  • Slides: every <section class="slide"> is one slide. Copy one, edit, done.
+    The counter / progress bar / navigation update automatically.
+  • Algorithm tree: edit the TREE object in the <script> at the bottom.
+    A node is either a string (an algorithm leaf) or {id, label, children}.
+    Add a branch once and it shows up on every slide that renders the tree.
+  • Put a tree on any slide with:
+      <div class="tree" data-root="ml" data-open="ml,sup" data-focus="sup"></div>
+        data-root  = node id to start drawing from (default "ml")
+        data-open  = comma-separated ids whose children are expanded, or "all"
+        data-focus = node id to highlight (its path + subtree stay bright)
+        data-left  = root-branch ids drawn to the LEFT of the root (mind-map layout)
+    Click any category node in a tree to expand / collapse it live.
+  • Zoom: every tree is zoomable; add `data-zoom` to any other diagram element.
+    Scroll/pinch = zoom, drag = pan, double-click = reset, ⤢ = expand, Esc = close.
+  • Keys: → / Space / PgDn = next, ← / PgUp = previous, Home / End, D = dark/light, R / ↻ = refresh, I / ☰ = index.
+-->
+<style>
+  .viz-root {
+    color-scheme: light;
+    --page: #f4f3f0; --surface-1: #fcfcfb; --surface-2: #f0efec; --border: #e2e0da;
+    --text-primary: #0b0b0b; --text-secondary: #52514e; --text-muted: #7b7a75;
+    --grid: #e6e4de; --edge: #c9c6bd; --accent: #2a78d6;
+    --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+    --good: #0a7a3b; --good-bg: #e3f4ea; --warn: #9a5b00; --warn-bg: #fdf1dc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .viz-root {
+      color-scheme: dark;
+      --page: #111110; --surface-1: #1a1a19; --surface-2: #232321; --border: #33332f;
+      --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #8f8e86;
+      --grid: #2c2c29; --edge: #4a4a45; --accent: #3987e5;
+      --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+      --good: #5fd18e; --good-bg: #16301f; --warn: #f0b24a; --warn-bg: #33270f;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --page: #111110; --surface-1: #1a1a19; --surface-2: #232321; --border: #33332f;
+    --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #8f8e86;
+    --grid: #2c2c29; --edge: #4a4a45; --accent: #3987e5;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+    --good: #5fd18e; --good-bg: #16301f; --warn: #f0b24a; --warn-bg: #33270f;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  .viz-root { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text-primary);
+    background: var(--page); line-height: 1.5; }
+
+  /* ---------- stage (fixed 16:9, scaled to fit the window) ---------- */
+  .stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px;
+    transform-origin: center; background: var(--surface-1); border: 1px solid var(--border);
+    border-radius: 18px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.08); }
+  .prog { position: absolute; top: 0; left: 0; height: 4px; background: var(--accent); transition: width .25s; }
+  .foot { position: absolute; left: 56px; right: 56px; bottom: 14px; display: flex; align-items: center;
+    justify-content: space-between; font-size: 12px; color: var(--text-muted); z-index: 2; }
+  .nav { display: flex; gap: 8px; align-items: center; }
+  .nav button { border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary);
+    border-radius: 8px; width: 30px; height: 26px; cursor: pointer; font-size: 14px; }
+  .nav button:hover { border-color: var(--accent); }
+  .nav button.lbtn { width: auto; padding: 0 12px; font-size: 13px; font-weight: 600; }
+
+  /* ---------- slide layout ---------- */
+  .slide { position: absolute; inset: 0; padding: 36px 56px 50px; display: none; flex-direction: column; }
+  .slide.active { display: flex; }
+  .kicker { font-size: 12.5px; text-transform: uppercase; letter-spacing: .09em; font-weight: 700; color: var(--tone, var(--accent)); }
+  .slide h2 { font-size: 32px; margin: 2px 0 16px; letter-spacing: -0.015em; line-height: 1.2; }
+  .body { flex: 1; min-height: 0; display: grid; gap: 28px; }
+  .two { grid-template-columns: 1fr 1fr; }
+  .wl { grid-template-columns: 1fr 1.08fr; }
+  .wr { grid-template-columns: 0.85fr 1.15fr; }
+  .col { min-height: 0; overflow: auto; font-size: 16.5px; display: flex; flex-direction: column; gap: 12px; }
+  .col > * { margin: 0; }
+  .dense { font-size: 15px; }
+
+  .t-sup { --tone: var(--s1); } .t-unsup { --tone: var(--s3); } .t-ens { --tone: var(--s2); } .t-later { --tone: var(--text-muted); }
+
+  .def { font-size: 19px; line-height: 1.45; padding: 14px 18px; border-radius: 12px;
+    background: color-mix(in srgb, var(--tone, var(--accent)) 9%, var(--surface-1));
+    border-left: 4px solid var(--tone, var(--accent)); }
+  ul.pts { padding-left: 20px; } ul.pts li { margin: 5px 0; } ul.pts li::marker { color: var(--tone, var(--accent)); }
+  .tip { font-size: 14.5px; padding: 10px 14px; border-radius: 10px; background: var(--warn-bg); color: var(--text-primary);
+    border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); }
+  .tip b:first-child { color: var(--warn); }
+  .muted { color: var(--text-muted); }
+  .small { font-size: 13px; }
+  code, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .92em; }
+
+  /* ---------- tree panel ---------- */
+  .tree { min-height: 0; min-width: 0; display: grid; place-items: center; background: var(--surface-2);
+    border-radius: 14px; border: 1px solid var(--border); position: relative; overflow: hidden; }
+  .tree svg { display: block; }
+  .tree .cat { cursor: pointer; }
+  .tree .cat:hover rect { filter: brightness(0.97); }
+  .tree-label { position: absolute; left: 12px; top: 8px; font-size: 11px; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+
+  /* ---------- zoom / pan for diagrams ---------- */
+  .zbox { position: relative; overflow: hidden; border-radius: 12px; }
+  .zinner { width: 100%; height: 100%; display: grid; place-items: center; transform-origin: center center;
+    cursor: grab; touch-action: none; user-select: none; }
+  .zinner.drag { cursor: grabbing; }
+  .zinner > .flow, .zinner > .zfit { width: max-content; }
+  .zctl { position: absolute; right: 8px; top: 8px; display: flex; gap: 4px; z-index: 3; opacity: .45; transition: opacity .15s; }
+  .zbox:not(.tree) .zctl { opacity: 0; }               /* small diagrams: show controls on hover only */
+  .zbox:hover .zctl, .zbox.zmax .zctl { opacity: 1; }
+  .zctl button { width: 26px; height: 24px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+    border-radius: 6px; cursor: pointer; font-size: 14px; line-height: 1; padding: 0; }
+  .zctl button:hover { border-color: var(--accent); }
+  .zbox.zmax { position: absolute; inset: 14px; z-index: 40; background: var(--surface-1); border: 1px solid var(--border);
+    border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  .zbox.zmax .zinner > svg.chart { width: 100%; height: 100%; max-width: none; }
+  .zhint { display: none; }
+  .zbox.zmax .zhint { display: block; position: absolute; left: 16px; bottom: 10px; font-size: 12px; color: var(--text-muted); }
+
+  /* ---------- tables ---------- */
+  table.t { border-collapse: collapse; width: 100%; font-size: 14px; }
+  table.t th, table.t td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  table.t th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); font-weight: 700; }
+  table.t td:first-child { font-weight: 650; white-space: nowrap; }
+  table.t tr:hover td { background: var(--surface-2); }
+  .tag { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 650;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); white-space: nowrap; }
+
+  /* ---------- cards / legend ---------- */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 14.5px; }
+  .card h4 { margin: 0 0 4px; font-size: 16px; color: var(--tone, var(--text-primary)); }
+  .card p { margin: 0; color: var(--text-secondary); }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13.5px; color: var(--text-secondary); }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px;
+    vertical-align: -1px; background: color-mix(in srgb, var(--tone) 18%, var(--surface-1)); border: 1.5px solid var(--tone); }
+  .legend span.leaf::before { border-radius: 50%; width: 8px; height: 8px; background: var(--text-muted); border: none; vertical-align: 1px; }
+  .legend span.later::before { border-style: dashed; background: transparent; }
+
+  /* ---------- charts ---------- */
+  .chart { width: 100%; height: auto; display: block; }
+  .chart .axis { stroke: var(--edge); stroke-width: 1.2; }
+  .chart .lbl { fill: var(--text-muted); font-size: 11px; }
+  .panel { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+  .panel h3 { margin: 0 0 6px; font-size: 18px; }
+
+  /* ---------- flow diagrams (bagging / boosting) ---------- */
+  .flow { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+  .flow .box { border: 1.5px solid var(--border); background: var(--surface-1); border-radius: 10px; padding: 7px 10px; text-align: center; }
+  .flow .box.hl { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 10%, var(--surface-1)); font-weight: 650; }
+  .flow .arrow { color: var(--text-muted); font-size: 18px; text-align: center; line-height: 1; }
+  .flow .arrow small { display: block; font-size: 10.5px; line-height: 1.2; max-width: 70px; }
+  .flow .stack { display: flex; flex-direction: column; gap: 6px; position: relative; }
+  .flow .stack .note { position: absolute; top: -18px; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--tone); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+  .dots { display: flex; gap: 3px; justify-content: center; margin-top: 5px; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); opacity: .55; }
+  .dots i.x { width: 11px; height: 11px; background: var(--s2); opacity: 1; margin-top: -2px; }
+  .formula { font-family: ui-monospace, Consolas, monospace; font-size: 14px; text-align: center; padding: 6px;
+    background: var(--surface-2); border-radius: 8px; }
+
+  /* ---------- Q&A ---------- */
+  .qa { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; align-content: start; overflow: auto; min-height: 0; }
+  details { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 14px; font-size: 14.5px; }
+  details[open] { background: var(--surface-1); border-color: var(--accent); }
+  summary { cursor: pointer; font-weight: 650; }
+  details p { margin: 8px 0 2px; color: var(--text-secondary); }
+
+  /* ---------- index / links ---------- */
+  .toc { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; align-content: start; overflow: auto; min-height: 0; }
+  .toc-card { border: 1px solid var(--border); border-top: 4px solid var(--tone); border-radius: 12px; padding: 10px 12px; background: var(--surface-1); }
+  .toc-card h4 { margin: 0 0 4px; font-size: 15px; }
+  .toc-card h4 a { color: var(--tone); text-decoration: none; }
+  .toc-card ol { list-style: none; padding: 0; margin: 0; }
+  .toc-card li a { display: flex; gap: 8px; padding: 3px 6px; border-radius: 6px; color: var(--text-primary); text-decoration: none; font-size: 14px; }
+  .toc-card li a:hover { background: var(--surface-2); color: var(--tone); }
+  .toc-card .num { color: var(--text-muted); font-variant-numeric: tabular-nums; min-width: 20px; text-align: right; }
+  a.card { display: block; text-decoration: none; color: inherit; transition: border-color .15s, transform .15s; }
+  a.card:hover { border-color: var(--tone); transform: translateY(-2px); }
+  .qa-all { font-size: 13px; font-weight: 600; vertical-align: middle; margin-left: 10px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text-primary); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+  .qa-all:hover { border-color: var(--accent); }
+
+  /* ---------- title slide ---------- */
+  .title-wrap { margin: auto 0; }
+  .title-wrap h1 { font-size: 54px; line-height: 1.08; margin: 8px 0 14px; letter-spacing: -0.025em; }
+  .title-wrap .sub { font-size: 20px; color: var(--text-secondary); margin: 0 0 32px; }
+  .agenda { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; max-width: 1100px; }
+
+  /* ---------- confusion matrix / evaluation ---------- */
+  .t-eval { --tone: var(--s4); }
+  .chart .gridl { stroke: var(--grid); stroke-width: 1; }
+  .cm { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px; font-size: 13.5px; }
+  .cm .h { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); font-weight: 700;
+    display: flex; align-items: center; justify-content: center; text-align: center; padding: 2px 6px; }
+  .cm .cell { border-radius: 10px; padding: 10px 12px; border: 1.5px solid; }
+  .cm .ok { background: var(--good-bg); border-color: color-mix(in srgb, var(--good) 40%, transparent); }
+  .cm .bad { background: var(--warn-bg); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+  .cm .ab { font-size: 22px; font-weight: 800; line-height: 1.1; }
+  .cm .ok .ab { color: var(--good); } .cm .bad .ab { color: var(--warn); }
+  .cm .n { float: right; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cm .d { color: var(--text-secondary); font-size: 12.5px; margin-top: 2px; }
+  .cm.mini { font-size: 12px; gap: 4px; }
+  .cm.mini .cell { padding: 5px 8px; text-align: center; }
+  .cm.mini .ab { font-size: 13px; } .cm.mini .n { float: none; display: block; font-size: 18px; }
+  .ctl { display: grid; grid-template-columns: 210px 1fr 48px; align-items: center; gap: 4px 12px; font-size: 14px; }
+  .ctl input[type=range] { width: 100%; accent-color: var(--accent); }
+  .ctl b { font-variant-numeric: tabular-nums; text-align: right; }
+  .mtx { display: grid; grid-template-columns: auto auto; gap: 2px 14px; font-size: 13.5px; align-content: center; }
+  .mtx b { font-variant-numeric: tabular-nums; text-align: right; }
+  .bands { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12.5px; }
+  .bands span { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); }
+  .agenda .card { border-top: 4px solid var(--tone); }
+  .agenda .card b { display: block; font-size: 15.5px; margin-bottom: 2px; }
+</style>
+</head>
+<body class="viz-root">
+<div class="stage" id="stage">
+  <div class="prog" id="prog"></div>
+
+  <!-- ===================== 1. TITLE ===================== -->
+  <section class="slide" data-id="title" data-section="Intro" data-title="Title">
+    <div class="title-wrap">
+      <div class="kicker">Machine Learning · Interview Prep · Part 1</div>
+      <h1>Learning Paradigms, Ensembles<br>&amp; Model Evaluation</h1>
+      <p class="sub">What each family of algorithms is for — and exactly where every algorithm lives on the map.</p>
+      <div class="agenda">
+        <a class="card t-sup" href="#supervised"><b>Supervised</b><span class="muted">Learning with an answer key</span></a>
+        <a class="card t-unsup" href="#unsupervised"><b>Unsupervised</b><span class="muted">Finding structure without labels</span></a>
+        <a class="card t-ens" href="#ensemble"><b>Ensembles</b><span class="muted">Bagging, boosting, stacking</span></a>
+        <a class="card t-eval" href="#confusion-matrix"><b>Evaluation</b><span class="muted">Confusion matrix, ROC, AUC</span></a>
+        <a class="card" href="#qa-fundamentals" style="--tone: var(--accent)"><b>Interview Q&amp;A</b><span class="muted">34 common questions</span></a>
+      </div>
+      <p class="muted small" style="margin-top:28px"><a href="#index" style="color: var(--accent); font-weight: 650">Open the full index →</a> · Use ← → or Space to navigate · D toggles dark mode · R or ↻ refreshes · scroll on any diagram to zoom</p>
+    </div>
+  </section>
+
+  <!-- ===================== INDEX (auto-built from every slide's data-section / data-title) ===================== -->
+  <section class="slide" data-id="index" data-section="Intro" data-title="Index">
+    <div class="kicker">Contents</div>
+    <h2>Index <span class="muted" style="font-size:16px; font-weight:400">click any slide to jump to it. Press <b>I</b> or <b>☰</b> to come back here.</span></h2>
+    <div class="toc" id="toc"></div>
+  </section>
+
+  <!-- ===================== 2. THE MAP ===================== -->
+  <section class="slide" data-id="map" data-section="Intro" data-title="The map">
+    <div class="kicker">Orientation</div>
+    <h2 style="margin-bottom:8px">The map: every algorithm and where it lives</h2>
+    <div class="body" style="grid-template-rows: auto 1fr; gap: 10px">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:16px">
+        <div class="legend">
+          <span class="t-sup">Supervised</span><span class="t-unsup">Unsupervised</span>
+          <span class="t-ens">Ensemble (inside supervised)</span><span class="t-later later">Later</span>
+          <span class="leaf">Algorithm</span>
+        </div>
+        <span class="muted small">Click a category to collapse / expand · "+N" = N hidden</span>
+      </div>
+      <div class="tree" data-root="ml" data-open="all" data-left="sup"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 3. SUPERVISED: DEFINITION ===================== -->
+  <section class="slide t-sup" data-id="supervised" data-section="Supervised" data-title="Supervised learning">
+    <div class="kicker">Paradigm 1</div>
+    <h2>Supervised Learning</h2>
+    <div class="body wl">
+      <div class="col">
+        <div class="def">Learn a function <b>f : X → y</b> from <b>labeled</b> examples (x, y), so it can predict y for new, unseen x.</div>
+        <ul class="pts">
+          <li>Each training row has <b>features</b> (inputs) and a <b>label / target</b> (the correct answer).</li>
+          <li>The model learns by minimizing a <b>loss</b> between its predictions and the true labels, such as MSE or cross-entropy.</li>
+          <li>Two task types:
+            <b>Regression</b> predicts a continuous number (price, demand).
+            <b>Classification</b> predicts a discrete class (spam / not spam, digit 0–9).</li>
+          <li>Examples: credit default, churn, medical diagnosis, image recognition, sales forecasting.</li>
+        </ul>
+        <div class="tip"><b>Say it like this:</b> "Supervised learning means learning with an answer key. We know the target during training, so we can measure the error directly and generalize to new data."</div>
+      </div>
+      <div class="tree" data-root="ml" data-open="ml,sup" data-focus="sup"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 4. REGRESSION VS CLASSIFICATION ===================== -->
+  <section class="slide t-sup" data-id="reg-vs-class" data-section="Supervised" data-title="Regression vs classification">
+    <div class="kicker">Supervised · two task types</div>
+    <h2>Regression vs Classification</h2>
+    <div class="body two">
+      <div class="panel col dense">
+        <h3>Regression → a number</h3>
+        <svg class="chart" data-zoom viewBox="0 0 260 165" role="img" aria-label="Scatter of points with a fitted straight line">
+          <line class="axis" x1="20" y1="150" x2="250" y2="150"/><line class="axis" x1="20" y1="10" x2="20" y2="150"/>
+          <text class="lbl" x="245" y="162" text-anchor="end">size (sq ft)</text>
+          <text class="lbl" x="24" y="18">price</text>
+          <g style="fill: var(--s1)">
+            <circle cx="35" cy="126" r="3.5"/><circle cx="52" cy="124" r="3.5"/><circle cx="70" cy="112" r="3.5"/>
+            <circle cx="90" cy="110" r="3.5"/><circle cx="108" cy="96" r="3.5"/><circle cx="128" cy="96" r="3.5"/>
+            <circle cx="150" cy="82" r="3.5"/><circle cx="168" cy="80" r="3.5"/><circle cx="190" cy="64" r="3.5"/>
+            <circle cx="210" cy="66" r="3.5"/><circle cx="232" cy="48" r="3.5"/>
+          </g>
+          <line x1="25" y1="132" x2="245" y2="44" style="stroke: var(--text-primary); stroke-width: 2"/>
+        </svg>
+        <ul class="pts">
+          <li><b>Output:</b> continuous value, e.g. a house price.</li>
+          <li><b>Loss:</b> MSE, MAE, Huber</li>
+          <li><b>Metrics:</b> RMSE, MAE, R², MAPE</li>
+        </ul>
+      </div>
+      <div class="panel col dense">
+        <h3>Classification → a category</h3>
+        <svg class="chart" data-zoom viewBox="0 0 260 165" role="img" aria-label="Two classes of points separated by a dashed decision boundary">
+          <line class="axis" x1="20" y1="150" x2="250" y2="150"/><line class="axis" x1="20" y1="10" x2="20" y2="150"/>
+          <text class="lbl" x="245" y="162" text-anchor="end">feature 1</text>
+          <text class="lbl" x="24" y="18">feature 2</text>
+          <g style="fill: var(--s1)">
+            <circle cx="40" cy="40" r="4"/><circle cx="60" cy="60" r="4"/><circle cx="50" cy="90" r="4"/><circle cx="80" cy="35" r="4"/>
+            <circle cx="95" cy="70" r="4"/><circle cx="70" cy="110" r="4"/><circle cx="120" cy="45" r="4"/><circle cx="110" cy="85" r="4"/><circle cx="150" cy="35" r="4"/>
+          </g>
+          <g style="fill: var(--s2)">
+            <rect x="126" y="136" width="8" height="8"/><rect x="156" y="116" width="8" height="8"/><rect x="186" y="136" width="8" height="8"/>
+            <rect x="206" y="106" width="8" height="8"/><rect x="226" y="126" width="8" height="8"/><rect x="166" y="91" width="8" height="8"/>
+            <rect x="146" y="141" width="8" height="8"/><rect x="96" y="141" width="8" height="8"/><rect x="216" y="66" width="8" height="8"/>
+          </g>
+          <line x1="40" y1="160" x2="236" y2="16" style="stroke: var(--text-primary); stroke-width: 2; stroke-dasharray: 6 4"/>
+          <text class="lbl" x="232" y="32" text-anchor="end">decision boundary</text>
+        </svg>
+        <ul class="pts">
+          <li><b>Output:</b> a class label or probability, e.g. spam or not.</li>
+          <li><b>Loss:</b> cross-entropy (log loss), hinge</li>
+          <li><b>Metrics:</b> accuracy, precision, recall, F1, ROC-AUC</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 5. SUPERVISED ALGORITHMS ===================== -->
+  <section class="slide t-sup" data-id="sup-algos" data-section="Supervised" data-title="Supervised algorithms">
+    <div class="kicker">Supervised · where the algorithms live</div>
+    <h2>Supervised algorithms at a glance</h2>
+    <div class="body wl">
+      <div class="col">
+        <table class="t">
+          <tr><th>Algorithm</th><th>Task</th><th>Core idea in one line</th></tr>
+          <tr><td>Linear Regression</td><td><span class="tag">Reg</span></td><td>Fit a line / hyperplane that minimizes squared error.</td></tr>
+          <tr><td>Ridge / Lasso</td><td><span class="tag">Reg</span></td><td>Linear regression plus an L2 / L1 penalty. Lasso can shrink features to exactly 0.</td></tr>
+          <tr><td>Logistic Regression</td><td><span class="tag">Class</span></td><td>Linear score → sigmoid → probability. <i>It's a classifier, despite the name.</i></td></tr>
+          <tr><td>Naive Bayes</td><td><span class="tag">Class</span></td><td>Bayes' rule, assuming the features are independent given the class. Fast, strong on text.</td></tr>
+          <tr><td>K-Nearest Neighbors</td><td><span class="tag">Both</span></td><td>Predict from the k closest training points. "Lazy": no training step.</td></tr>
+          <tr><td>Decision Tree</td><td><span class="tag">Both</span></td><td>Recursive if/else splits that maximize purity (Gini, entropy, or variance).</td></tr>
+          <tr><td>SVM (SVC / SVR)</td><td><span class="tag">Both</span></td><td>Maximum-margin boundary. Kernels handle non-linear data.</td></tr>
+          <tr><td>Neural Networks</td><td><span class="tag">Both</span></td><td>Layers of weighted sums plus non-linearities, trained with backpropagation.</td></tr>
+          <tr><td>Ensembles</td><td><span class="tag">Both</span></td><td>Combine many models (covered in the ensemble section) →</td></tr>
+        </table>
+      </div>
+      <div class="tree" data-root="ml" data-open="ml,sup,regression,classification,both" data-focus="sup"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 6. UNSUPERVISED: DEFINITION ===================== -->
+  <section class="slide t-unsup" data-id="unsupervised" data-section="Unsupervised" data-title="Unsupervised learning">
+    <div class="kicker">Paradigm 2</div>
+    <h2>Unsupervised Learning</h2>
+    <div class="body wl">
+      <div class="col dense">
+        <div class="def">Find hidden <b>structure</b> in <b>unlabeled</b> data X. There is no target y and no answer key.</div>
+        <ul class="pts">
+          <li><b>Clustering:</b> group similar points (customer segments).</li>
+          <li><b>Dimensionality reduction:</b> compress many features into a few while keeping the signal.</li>
+          <li><b>Association rules:</b> find items that occur together ("bread → butter").</li>
+          <li><b>Anomaly detection:</b> flag points that don't fit (fraud, faulty sensors).</li>
+          <li>Evaluation is harder because there is no ground truth. Use silhouette score, the elbow / inertia curve, explained variance, or business validation.</li>
+        </ul>
+        <div class="zfit" data-zoom style="display:flex; align-items:center; gap:6px">
+          <svg class="chart" viewBox="0 0 250 175" style="width:250px" role="img" aria-label="Unlabeled grey points">
+            <text class="lbl" x="8" y="14">raw data (no labels)</text>
+            <g style="fill: var(--text-muted)">
+              <circle cx="45" cy="40" r="4"/><circle cx="60" cy="35" r="4"/><circle cx="70" cy="55" r="4"/><circle cx="50" cy="62" r="4"/><circle cx="78" cy="42" r="4"/><circle cx="62" cy="70" r="4"/>
+              <circle cx="175" cy="45" r="4"/><circle cx="195" cy="40" r="4"/><circle cx="210" cy="62" r="4"/><circle cx="185" cy="75" r="4"/><circle cx="200" cy="80" r="4"/><circle cx="170" cy="62" r="4"/>
+              <circle cx="100" cy="125" r="4"/><circle cx="120" cy="115" r="4"/><circle cx="140" cy="130" r="4"/><circle cx="115" cy="145" r="4"/><circle cx="130" cy="155" r="4"/><circle cx="105" cy="140" r="4"/>
+            </g>
+          </svg>
+          <div class="muted" style="font-size:22px">→</div>
+          <svg class="chart" viewBox="0 0 250 175" style="width:250px" role="img" aria-label="Same points grouped into three clusters with centroids">
+            <text class="lbl" x="8" y="14">K-Means, k = 3</text>
+            <g style="fill: var(--s1)"><circle cx="45" cy="40" r="4"/><circle cx="60" cy="35" r="4"/><circle cx="70" cy="55" r="4"/><circle cx="50" cy="62" r="4"/><circle cx="78" cy="42" r="4"/><circle cx="62" cy="70" r="4"/></g>
+            <g style="fill: var(--s2)"><circle cx="175" cy="45" r="4"/><circle cx="195" cy="40" r="4"/><circle cx="210" cy="62" r="4"/><circle cx="185" cy="75" r="4"/><circle cx="200" cy="80" r="4"/><circle cx="170" cy="62" r="4"/></g>
+            <g style="fill: var(--s3)"><circle cx="100" cy="125" r="4"/><circle cx="120" cy="115" r="4"/><circle cx="140" cy="130" r="4"/><circle cx="115" cy="145" r="4"/><circle cx="130" cy="155" r="4"/><circle cx="105" cy="140" r="4"/></g>
+            <g style="stroke: var(--text-primary); stroke-width: 2.5">
+              <path d="M56 46 l10 10 M66 46 l-10 10"/><path d="M184 56 l10 10 M194 56 l-10 10"/><path d="M113 129 l10 10 M123 129 l-10 10"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div class="tree" data-root="ml" data-open="ml,unsup" data-focus="unsup"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 7. UNSUPERVISED ALGORITHMS ===================== -->
+  <section class="slide t-unsup" data-id="unsup-algos" data-section="Unsupervised" data-title="Unsupervised algorithms">
+    <div class="kicker">Unsupervised · where the algorithms live</div>
+    <h2>Unsupervised algorithms at a glance</h2>
+    <div class="body wl">
+      <div class="col">
+        <table class="t">
+          <tr><th>Algorithm</th><th>Family</th><th>Core idea in one line</th></tr>
+          <tr><td>K-Means</td><td><span class="tag">Cluster</span></td><td>Assign each point to its nearest centroid, move the centroids, repeat. You must choose k.</td></tr>
+          <tr><td>Hierarchical</td><td><span class="tag">Cluster</span></td><td>Merge or split clusters to build a dendrogram. No k needed upfront.</td></tr>
+          <tr><td>DBSCAN</td><td><span class="tag">Cluster</span></td><td>Density-based. Finds clusters of any shape and labels noise (parameters: eps, minPts).</td></tr>
+          <tr><td>Gaussian Mixture</td><td><span class="tag">Cluster</span></td><td><i>Soft</i> clustering: a mixture of Gaussians fitted with EM.</td></tr>
+          <tr><td>PCA / SVD</td><td><span class="tag">Dim-red</span></td><td>Project onto orthogonal directions of maximum variance (linear).</td></tr>
+          <tr><td>t-SNE / UMAP</td><td><span class="tag">Dim-red</span></td><td>Non-linear methods that keep local neighbourhoods. Mostly used for 2-D visualization.</td></tr>
+          <tr><td>Autoencoders</td><td><span class="tag">Dim-red</span></td><td>A neural net squeezes the data through a bottleneck, then reconstructs it.</td></tr>
+          <tr><td>Apriori / FP-Growth</td><td><span class="tag">Assoc.</span></td><td>Frequent itemsets → rules, scored by support, confidence, and lift.</td></tr>
+          <tr><td>Isolation Forest</td><td><span class="tag">Anomaly</span></td><td>Anomalies get isolated in fewer random splits than normal points.</td></tr>
+        </table>
+        <div class="tip"><b>Classic trap:</b> <b>K-Means</b> is unsupervised clustering (k = number of clusters). <b>KNN</b> is a supervised predictor (k = number of neighbours).</div>
+      </div>
+      <div class="tree" data-root="ml" data-open="ml,unsup,clustering,dim-reduction,association-rules,anomaly-detection" data-focus="unsup"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 8. SUPERVISED VS UNSUPERVISED ===================== -->
+  <section class="slide" data-id="sup-vs-unsup" data-section="Unsupervised" data-title="Supervised vs unsupervised">
+    <div class="kicker">Compare</div>
+    <h2>Supervised vs Unsupervised, side by side</h2>
+    <div class="body" style="grid-template-rows: auto auto; align-content: start">
+      <table class="t" style="font-size:15px">
+        <tr><th style="width:18%">Aspect</th><th style="width:41%; color: var(--s1)">Supervised</th><th style="color: var(--s3)">Unsupervised</th></tr>
+        <tr><td>Data</td><td>Labeled pairs (X, y)</td><td>Only X</td></tr>
+        <tr><td>Goal</td><td>Predict y for new X</td><td>Discover structure: groups, factors, rules, outliers</td></tr>
+        <tr><td>Feedback</td><td>Direct: the error against the true label</td><td>None. You judge the quality yourself</td></tr>
+        <tr><td>Evaluation</td><td>Clear metrics: RMSE, accuracy, F1, AUC on a held-out set</td><td>Indirect: silhouette, inertia, explained variance, domain review</td></tr>
+        <tr><td>Cost</td><td>Labels are often expensive (human annotation)</td><td>Cheap data, but results are harder to interpret</td></tr>
+        <tr><td>Typical tasks</td><td>Regression, classification</td><td>Clustering, dim-reduction, association, anomaly detection</td></tr>
+        <tr><td>Examples</td><td>Linear/Logistic Reg, Trees, SVM, RF, XGBoost</td><td>K-Means, DBSCAN, PCA, t-SNE, Apriori, Isolation Forest</td></tr>
+      </table>
+      <div class="grid2">
+        <div class="card t-later"><h4>Semi-supervised (later)</h4><p>A few labels plus lots of unlabeled data, e.g. self-training or label propagation.</p></div>
+        <div class="card t-later"><h4>Reinforcement (later)</h4><p>An agent learns from <i>rewards</i> while acting in an environment, e.g. Q-learning or policy gradients.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 9. ENSEMBLE: DEFINITION ===================== -->
+  <section class="slide t-ens" data-id="ensemble" data-section="Ensembles" data-title="Ensemble learning">
+    <div class="kicker">Inside supervised</div>
+    <h2>Ensemble Learning</h2>
+    <div class="body wl">
+      <div class="col dense">
+        <div class="def">Train <b>multiple models</b> (base learners) and <b>combine</b> their predictions into one model that is more accurate and more stable than any single one.</div>
+        <ul class="pts">
+          <li><b>Why it works:</b> different (uncorrelated) errors cancel out when combined. Error ≈ <b>bias²</b> + <b>variance</b> + noise, and each family attacks one of these terms.</li>
+        </ul>
+        <div class="grid2">
+          <div class="card t-ens"><h4>Bagging</h4><p><b>Parallel</b> models on bootstrap samples → <b>↓ variance</b>. e.g. Random Forest</p></div>
+          <div class="card t-ens"><h4>Boosting</h4><p><b>Sequential</b> models that fix earlier mistakes → <b>↓ bias</b>. e.g. XGBoost</p></div>
+          <div class="card t-ens"><h4>Stacking</h4><p>A <b>meta-model</b> learns how to best combine the base models' predictions.</p></div>
+          <div class="card t-ens"><h4>Voting / Averaging</h4><p>Hard vote (majority class) or soft vote (average the probabilities).</p></div>
+        </div>
+        <div class="tip"><b>Where it lives:</b> ensembles wrap supervised learners, so they sit under Supervised and handle both regression and classification.</div>
+      </div>
+      <div class="tree" data-root="ml" data-open="ml,sup,ens" data-focus="ens"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 10. BAGGING ===================== -->
+  <section class="slide t-ens" data-id="bagging" data-section="Ensembles" data-title="Bagging">
+    <div class="kicker">Ensemble · family 1</div>
+    <h2>Bagging = <u>B</u>ootstrap <u>Agg</u>regat<u>ing</u></h2>
+    <div class="body wl">
+      <div class="col dense">
+        <div class="def">Train the <b>same algorithm</b> on many <b>bootstrap samples</b> (rows drawn <i>with replacement</i>) <b>in parallel</b>. Then <b>average</b> the outputs (regression) or take a <b>majority vote</b> (classification).</div>
+        <div class="flow" data-zoom style="margin-top:14px">
+          <div class="box">Training<br>data<br><span class="muted small">N rows</span></div>
+          <div class="arrow">→</div>
+          <div class="stack">
+            <div class="note">in parallel</div>
+            <div class="box">Bootstrap #1 → <b>Tree 1</b></div>
+            <div class="box">Bootstrap #2 → <b>Tree 2</b></div>
+            <div class="box">Bootstrap #B → <b>Tree B</b></div>
+          </div>
+          <div class="arrow">→</div>
+          <div class="box hl">Vote /<br>Average</div>
+          <div class="arrow">→</div>
+          <div class="box hl">ŷ</div>
+        </div>
+        <ul class="pts">
+          <li><b>Reduces variance.</b> Best for high-variance, low-bias learners such as <i>deep</i> decision trees.</li>
+          <li>Each bootstrap sample contains about <b>63.2%</b> of the unique rows. The remaining ~36.8% are <b>out-of-bag (OOB)</b> rows, which give you free validation.</li>
+          <li><b>Random Forest</b> = bagging + a <b>random subset of features</b> at each split. This decorrelates the trees, which is the key idea.</li>
+          <li><b>Extra Trees</b> also picks split thresholds at random. That adds even more randomness and trains faster.</li>
+        </ul>
+      </div>
+      <div class="tree" data-root="ml" data-open="ml,sup,ens,bagging" data-focus="bagging"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 11. BOOSTING ===================== -->
+  <section class="slide t-ens" data-id="boosting" data-section="Ensembles" data-title="Boosting">
+    <div class="kicker">Ensemble · family 2</div>
+    <h2>Boosting</h2>
+    <div class="body wl">
+      <div class="col dense">
+        <div class="def">Train weak models <b>sequentially</b>. Each new model focuses on the <b>mistakes</b> the ensemble has made so far, and the final prediction is a <b>weighted sum</b>.</div>
+        <div class="flow" data-zoom>
+          <div class="box">Model 1<div class="dots"><i></i><i class="x"></i><i></i><i></i><i class="x"></i><i></i></div></div>
+          <div class="arrow">→<small>focus on errors</small></div>
+          <div class="box">Model 2<div class="dots"><i></i><i></i><i></i><i class="x"></i><i></i><i></i></div></div>
+          <div class="arrow">→<small>focus on errors</small></div>
+          <div class="box">Model 3<div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+          <div class="arrow">→</div>
+          <div class="box hl">Weighted<br>sum</div>
+        </div>
+        <div class="formula">F(x) = α₁·h₁(x) + α₂·h₂(x) + … + α<sub>M</sub>·h<sub>M</sub>(x)</div>
+        <ul class="pts">
+          <li><b>Reduces bias.</b> Turns weak learners (stumps, shallow trees) into a strong one.</li>
+          <li><b>AdaBoost:</b> increases the weight of misclassified samples. Each model's vote weight comes from its error.</li>
+          <li><b>Gradient Boosting:</b> each new tree fits the <b>residuals</b>, i.e. the negative gradient of the loss.</li>
+          <li><b>XGBoost</b> adds regularization, second-order gradients, and native handling of missing values. <b>LightGBM</b> uses histograms and leaf-wise growth, so it is very fast. <b>CatBoost</b> handles categorical features natively.</li>
+          <li><b>Risk:</b> boosting can overfit noise. Control it with the learning rate, early stopping, max_depth, and subsampling.</li>
+        </ul>
+      </div>
+      <div class="tree" data-root="ml" data-open="ml,sup,ens,boosting" data-focus="boosting"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 12. BAGGING VS BOOSTING ===================== -->
+  <section class="slide t-ens" data-id="bag-vs-boost" data-section="Ensembles" data-title="Bagging vs boosting">
+    <div class="kicker">Ensemble · compare</div>
+    <h2>Bagging vs Boosting (plus stacking &amp; voting)</h2>
+    <div class="body" style="grid-template-rows: auto auto; align-content: start; gap: 16px">
+      <table class="t">
+        <tr><th style="width:17%">Aspect</th><th style="width:40%">Bagging</th><th>Boosting</th></tr>
+        <tr><td>Training</td><td>Parallel: models are independent</td><td>Sequential: each model depends on the previous ones</td></tr>
+        <tr><td>Main target</td><td><b>↓ Variance</b></td><td><b>↓ Bias</b> (and some variance)</td></tr>
+        <tr><td>Base learner</td><td>Strong / complex (deep trees)</td><td>Weak / simple (stumps, shallow trees)</td></tr>
+        <tr><td>Data weighting</td><td>Equal weights; bootstrap resampling</td><td>Reweights errors, or fits the residuals</td></tr>
+        <tr><td>Combine by</td><td>Simple average / majority vote</td><td>Weighted sum of learners</td></tr>
+        <tr><td>Overfitting</td><td>Low risk; adding more trees rarely hurts</td><td>Higher risk; needs a small learning rate and early stopping</td></tr>
+        <tr><td>Noise / outliers</td><td>Robust</td><td>Sensitive (it keeps chasing the hard points)</td></tr>
+        <tr><td>Examples</td><td>Bagged Trees, Random Forest, Extra Trees</td><td>AdaBoost, GBM, XGBoost, LightGBM, CatBoost</td></tr>
+      </table>
+      <div class="grid2">
+        <div class="card t-ens"><h4>Stacking</h4><p>The base models' predictions become <i>features</i> for a meta-model, often logistic regression. Train it on <b>out-of-fold</b> predictions so labels don't leak.</p></div>
+        <div class="card t-ens"><h4>Voting / Averaging</h4><p>No learned combiner. <b>Hard</b> voting takes the majority label; <b>soft</b> voting averages the predicted probabilities. Works best with diverse models.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== EVAL 1. CONFUSION MATRIX ===================== -->
+  <section class="slide t-eval" data-id="confusion-matrix" data-section="Evaluation" data-title="Confusion matrix">
+    <div class="kicker">Evaluating classifiers · applies to every classifier &amp; ensemble above</div>
+    <h2>The confusion matrix: TP, FP, FN, TN</h2>
+    <div class="body two">
+      <div class="col dense">
+        <p>Example: a disease test on <b>100 people</b>. <b>20</b> are actually sick (positive) and <b>80</b> are healthy (negative).</p>
+        <div class="cm">
+          <div class="h"></div><div class="h">Predicted&nbsp;<b>+</b>&nbsp;(sick)</div><div class="h">Predicted&nbsp;<b>−</b>&nbsp;(healthy)</div>
+          <div class="h" style="writing-mode: vertical-rl; transform: rotate(180deg)">Actual +</div>
+          <div class="cell ok"><span class="n">15</span><div class="ab">TP</div><b>True Positive</b><div class="d">Sick and flagged as sick ✓</div></div>
+          <div class="cell bad"><span class="n">5</span><div class="ab">FN</div><b>False Negative</b><div class="d">Sick but told "healthy". A <b>missed case</b> (Type II error)</div></div>
+          <div class="h" style="writing-mode: vertical-rl; transform: rotate(180deg)">Actual −</div>
+          <div class="cell bad"><span class="n">10</span><div class="ab">FP</div><b>False Positive</b><div class="d">Healthy but flagged as sick. A <b>false alarm</b> (Type I error)</div></div>
+          <div class="cell ok"><span class="n">70</span><div class="ab">TN</div><b>True Negative</b><div class="d">Healthy and told healthy ✓</div></div>
+        </div>
+      </div>
+      <div class="col dense">
+        <div class="def">Every prediction falls into one of 4 boxes. You get the box by comparing <b>what the model predicted</b> with <b>what was actually true</b>.</div>
+        <div class="card t-eval"><h4>Decoding the names</h4>
+          <p>Read the name backwards. The <b>2nd word</b> is what the model <b>said</b> (Positive / Negative). The <b>1st word</b> tells you if that was <b>right</b> (True / False).<br>
+          <i>False Positive</i> = the model said positive and was wrong.</p></div>
+        <ul class="pts">
+          <li><b>FP = Type I error</b>, a false alarm. <b>FN = Type II error</b>, a miss.</li>
+          <li>The correct predictions (TP, TN) sit on the diagonal. The errors (FP, FN) sit off it.</li>
+          <li>Which error is <b>worse</b> depends on the problem. That decides which metric you optimise (next slide).</li>
+        </ul>
+        <div class="tip"><b>Convention:</b> the "positive" class is usually the rare or interesting one: fraud, disease, churn, spam. It doesn't mean "good".</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== EVAL 2. METRICS ===================== -->
+  <section class="slide t-eval" data-id="metrics" data-section="Evaluation" data-title="Classification metrics">
+    <div class="kicker">Evaluating classifiers</div>
+    <h2>Metrics from the matrix <span class="muted" style="font-size:16px; font-weight:400">(example: TP 15 · FN 5 · FP 10 · TN 70)</span></h2>
+    <div class="body" style="grid-template-rows: auto auto; align-content: start; gap: 14px">
+      <table class="t">
+        <tr><th>Metric</th><th>Formula</th><th>Question it answers</th><th>Example</th><th>Prioritise when…</th></tr>
+        <tr><td>Accuracy</td><td class="mono">(TP+TN) / All</td><td>How often am I right overall?</td><td>85%</td><td>Classes are balanced and both errors cost about the same</td></tr>
+        <tr><td>Precision</td><td class="mono">TP / (TP+FP)</td><td>When I say "positive", how often am I right?</td><td>60%</td><td><b>FPs are costly</b>, e.g. a spam filter hiding real email</td></tr>
+        <tr><td>Recall · Sensitivity · TPR</td><td class="mono">TP / (TP+FN)</td><td>Of all real positives, how many did I catch?</td><td>75%</td><td><b>FNs are costly</b>, e.g. cancer screening, fraud, security</td></tr>
+        <tr><td>Specificity · TNR</td><td class="mono">TN / (TN+FP)</td><td>Of all real negatives, how many did I correctly clear?</td><td>87.5%</td><td>You must not bother healthy or legitimate cases</td></tr>
+        <tr><td>FPR (false alarm rate)</td><td class="mono">FP / (FP+TN) = 1 − Spec.</td><td>How often do I raise a false alarm on a negative?</td><td>12.5%</td><td>It's the x-axis of the ROC curve</td></tr>
+        <tr><td>F1 score</td><td class="mono">2·P·R / (P+R)</td><td>One number that balances precision and recall</td><td>0.67</td><td>Imbalanced data where both matter</td></tr>
+      </table>
+      <div class="grid2">
+        <div class="card t-eval"><h4>The accuracy paradox</h4><p>If 99% of transactions are legitimate, a model that <i>always</i> says "not fraud" gets <b>99% accuracy</b> but <b>0% recall</b>. On imbalanced data, never trust accuracy alone.</p></div>
+        <div class="card t-eval"><h4>Precision ↔ recall trade-off</h4><p>Raise the threshold and you get fewer, surer positives: <b>precision ↑, recall ↓</b>. Lower it to catch more positives, with more false alarms: <b>recall ↑, precision ↓</b>.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== EVAL 3. ROC & AUC ===================== -->
+  <section class="slide t-eval" data-id="roc-auc" data-section="Evaluation" data-title="ROC curve & AUC">
+    <div class="kicker">Evaluating classifiers</div>
+    <h2>ROC curve &amp; AUC</h2>
+    <div class="body wl">
+      <div class="col dense">
+        <div class="def">The <b>ROC curve</b> plots <b>TPR (recall)</b> against <b>FPR</b> at <b>every possible threshold</b>. <b>AUC</b> is the <b>A</b>rea <b>U</b>nder that <b>C</b>urve: a single number from 0 to 1.</div>
+        <ul class="pts">
+          <li><b>Why it exists:</b> most classifiers output a <b>score or probability</b>, and the 0.5 cut-off is arbitrary. ROC shows performance at <i>all</i> thresholds at once.</li>
+          <li><b>Reading it:</b> bottom-left is threshold = 1 (nothing flagged). Top-right is threshold = 0 (everything flagged). The diagonal is <b>random guessing</b>, and the nearer the curve gets to the <b>top-left</b>, the better.</li>
+          <li><b>What AUC means:</b> the probability that a random positive gets a <b>higher score</b> than a random negative. It measures <b>ranking quality</b>.</li>
+          <li>AUC doesn't depend on the threshold or on how the scores are scaled, so it's ideal for <b>comparing models</b>.</li>
+        </ul>
+        <div class="bands"><span>0.5 = random</span><span>0.7–0.8 fair</span><span>0.8–0.9 good</span><span>&gt; 0.9 excellent</span><span>&lt; 0.5 worse than random: flip the predictions!</span></div>
+        <div class="tip"><b>Name:</b> "Receiver Operating Characteristic" comes from WWII radar. Operators had to tell real planes (TP) apart from noise (FP).</div>
+      </div>
+      <div class="col" style="justify-content:center">
+        <svg class="chart" id="roc-demo" data-zoom viewBox="0 0 320 310" style="max-width:430px" role="img" aria-label="ROC curves for an excellent, a fair and a random classifier"></svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== EVAL 4. INTERACTIVE ===================== -->
+  <section class="slide t-eval" data-id="threshold-playground" data-section="Evaluation" data-title="Threshold playground">
+    <div class="kicker">Evaluating classifiers · interactive</div>
+    <h2>Play with the threshold: watch TP, FP and the ROC point move</h2>
+    <div class="body" style="grid-template-columns: 1.3fr 1fr">
+      <div class="col dense">
+        <svg class="chart" id="dist-live" data-zoom viewBox="0 0 520 235" role="img" aria-label="Score distributions of negatives and positives with a threshold line"></svg>
+        <div class="ctl">
+          <label for="thr">Threshold (predict + if score ≥)</label><input id="thr" type="range" min="0" max="1" step="0.01" value="0.5"><b id="thr-v">0.50</b>
+          <label for="sep">Model quality (class separation)</label><input id="sep" type="range" min="0" max="0.7" step="0.01" value="0.3"><b id="sep-v">0.30</b>
+        </div>
+        <p class="muted small">There are 200 negatives (blue) and 100 positives (orange). Everything to the <b>right</b> of the line is predicted positive. Move the threshold and the dot travels along the ROC curve. Raise the model quality and the two humps separate, so the AUC rises.</p>
+      </div>
+      <div class="col dense" style="align-items:center">
+        <svg class="chart" id="roc-live" data-zoom viewBox="0 0 320 310" style="max-width:310px" role="img" aria-label="ROC curve with the current threshold marked"></svg>
+        <div style="display:flex; gap:16px; align-items:center">
+          <div class="cm mini">
+            <div class="h"></div><div class="h">Pred +</div><div class="h">Pred −</div>
+            <div class="h">Act +</div><div class="cell ok"><div class="ab">TP</div><span class="n" id="c-tp">0</span></div><div class="cell bad"><div class="ab">FN</div><span class="n" id="c-fn">0</span></div>
+            <div class="h">Act −</div><div class="cell bad"><div class="ab">FP</div><span class="n" id="c-fp">0</span></div><div class="cell ok"><div class="ab">TN</div><span class="n" id="c-tn">0</span></div>
+          </div>
+          <div class="mtx">
+            <span>TPR / recall</span><b id="m-tpr"></b><span>FPR</span><b id="m-fpr"></b><span>Precision</span><b id="m-prec"></b>
+            <span>Accuracy</span><b id="m-acc"></b><span>F1</span><b id="m-f1"></b><span style="color:var(--tone)"><b>AUC</b></span><b id="m-auc" style="color:var(--tone)"></b>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== EVAL 5. ROC vs PR, WHERE USED ===================== -->
+  <section class="slide t-eval" data-id="roc-in-practice" data-section="Evaluation" data-title="Where ROC/AUC is used">
+    <div class="kicker">Evaluating classifiers</div>
+    <h2>Where they're used, and when to use a PR curve instead</h2>
+    <div class="body" style="grid-template-columns: 1.15fr 1fr">
+      <div class="col">
+        <table class="t" style="font-size:13.5px">
+          <tr><th>Domain</th><th>What matters</th><th>Typical metric</th></tr>
+          <tr><td>Credit scoring</td><td>Ranking borrowers by risk</td><td>ROC-AUC, <b>Gini = 2·AUC − 1</b>, KS</td></tr>
+          <tr><td>Medical screening</td><td>Don't miss sick patients</td><td>Sensitivity &amp; specificity; ROC to pick the cut-off</td></tr>
+          <tr><td>Fraud / anomaly</td><td>Positives are ≪ 1%</td><td><b>PR-AUC</b>, recall at a fixed precision</td></tr>
+          <tr><td>Spam / moderation</td><td>Don't block good content</td><td>Precision at a high threshold</td></tr>
+          <tr><td>Ads CTR, recommenders</td><td>Ranking quality, probabilities</td><td>ROC-AUC + log loss</td></tr>
+          <tr><td>Model selection</td><td>Compare models without picking a threshold</td><td>ROC-AUC (cross-validated)</td></tr>
+        </table>
+      </div>
+      <div class="col dense" style="gap:10px">
+        <div class="card t-eval"><h4>ROC vs Precision-Recall curve</h4><p>With heavy imbalance, TN is huge, so <b>FPR = FP/(FP+TN)</b> stays tiny. The ROC curve then looks great even when precision is poor. The <b>PR curve</b> (precision vs recall) exposes this. Its random baseline is the positive rate, not 0.5.</p></div>
+        <div class="card t-eval"><h4>Picking the operating threshold</h4><p>AUC grades the ranking, but you still have to choose a threshold. You can maximise <b>Youden's J = TPR − FPR</b>, minimise the expected cost (cost<sub>FN</sub>·FN + cost<sub>FP</sub>·FP), or hit a required recall or precision.</p></div>
+        <div class="card t-eval"><h4>Multi-class &amp; calibration</h4><p>For multi-class problems, draw one-vs-rest ROC curves and take the <b>macro</b> or <b>micro</b> average. AUC ignores <b>calibration</b>, so check probabilities with log loss, the Brier score, or a reliability plot.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 14. FULL MAP ===================== -->
+  <section class="slide" data-id="full-map" data-section="Recap" data-title="Full map">
+    <div class="kicker">Recap</div>
+    <h2>The full map: where every algorithm lives</h2>
+    <div class="body two" style="gap:16px">
+      <div class="tree t-sup" data-root="sup" data-open="all"><span class="tree-label">Supervised</span></div>
+      <div class="tree t-unsup" data-root="unsup" data-open="all"><span class="tree-label">Unsupervised</span></div>
+    </div>
+  </section>
+
+  <!-- ===================== INTERVIEW Q&A (end of deck) ===================== -->
+  <section class="slide t-sup" data-id="qa-fundamentals" data-section="Interview Q&amp;A" data-title="Q&amp;A: Fundamentals">
+    <div class="kicker">Interview Q&amp;A · supervised, unsupervised, algorithms</div>
+    <h2>Fundamentals questions <button class="qa-all">Reveal all</button></h2>
+    <div class="qa">
+      <details><summary>Supervised vs unsupervised in one line?</summary>
+        <p>Supervised learns from <b>labeled</b> data to <b>predict</b> a target. Unsupervised has <b>no labels</b> and <b>discovers structure</b>: groups, factors, outliers.</p></details>
+      <details><summary>Is logistic regression a regression algorithm?</summary>
+        <p>No, it's a <b>classifier</b>. It models the log-odds linearly, a sigmoid turns that into a probability, and a threshold turns the probability into a class.</p></details>
+      <details><summary>K-Means vs KNN?</summary>
+        <p>K-Means is <b>unsupervised</b> clustering; k is the number of clusters. KNN is a <b>supervised</b> predictor; k is the number of neighbours that vote.</p></details>
+      <details><summary>How do you choose k in K-Means?</summary>
+        <p>Use the <b>elbow</b> method (inertia vs k), the <b>silhouette score</b>, the gap statistic, or the number of segments the business can act on.</p></details>
+      <details><summary>Which algorithms need feature scaling?</summary>
+        <p>Distance- or gradient-based ones: <b>KNN, SVM, K-Means, PCA</b>, linear/logistic regression with regularization, and neural nets. <b>Tree-based models don't</b>, because their splits ignore scale.</p></details>
+      <details><summary>Lasso vs Ridge?</summary>
+        <p><b>Lasso (L1)</b> can push coefficients to exactly 0, so it also does feature selection. <b>Ridge (L2)</b> shrinks coefficients smoothly and handles correlated features well. <b>ElasticNet</b> mixes both.</p></details>
+      <details><summary>What is 'naive' about Naive Bayes?</summary>
+        <p>It assumes the features are <b>independent given the class</b>. The assumption is rarely true, but it still works well for text and spam and is very fast.</p></details>
+      <details><summary>What does PCA do, and what are its pitfalls?</summary>
+        <p>It projects the data onto orthogonal directions of maximum variance. Pitfalls: it's linear and needs scaled inputs. Because it ignores the target, it can drop features that predict the target but have low variance. The components are also hard to interpret.</p></details>
+      <details><summary>Bias vs variance?</summary>
+        <p><b>Bias</b> is error from overly simple assumptions (underfitting). <b>Variance</b> is sensitivity to the particular training set (overfitting). More complexity lowers bias and raises variance, so you look for the sweet spot.</p></details>
+      <details><summary>Can unsupervised methods help supervised models?</summary>
+        <p>Yes. PCA can reduce features, cluster IDs can be used as features, autoencoders can produce embeddings, and anomaly scores can be features. Fit all of them on the <b>training data only</b>.</p></details>
+    </div>
+  </section>
+
+  <section class="slide t-ens" data-id="qa-ensembles" data-section="Interview Q&amp;A" data-title="Q&amp;A: Bagging &amp; Boosting">
+    <div class="kicker">Interview Q&amp;A · ensembles</div>
+    <h2>Bagging &amp; Boosting questions <button class="qa-all">Reveal all</button></h2>
+    <div class="qa">
+      <details><summary>Bagging vs boosting in one line?</summary>
+        <p>Bagging runs <b>strong models in parallel</b> to cut <b>variance</b>. Boosting runs <b>weak models in sequence</b> to cut <b>bias</b>.</p></details>
+      <details><summary>Why does a Random Forest overfit less than a single tree?</summary>
+        <p>Averaging many <b>decorrelated</b> high-variance trees cancels out their errors. Bootstrapping plus random feature subsets at each split keep the trees different from each other.</p></details>
+      <details><summary>Why weak learners in boosting but deep trees in bagging?</summary>
+        <p>Boosting reduces bias, so it starts from <b>high-bias / low-variance</b> stumps. Bagging reduces variance, so it starts from <b>low-bias / high-variance</b> deep trees.</p></details>
+      <details><summary>Do more trees cause overfitting?</summary>
+        <p><b>Random Forest: no.</b> The error just plateaus; you only pay in compute. <b>Boosting: yes, eventually</b>, because each tree keeps fitting the residuals. Use early stopping.</p></details>
+      <details><summary>What is the out-of-bag (OOB) score?</summary>
+        <p>Each row is left out of about 36.8% of the bootstrap samples. Score each row using only the trees that didn't see it. This gives a validation estimate with no separate hold-out set.</p></details>
+      <details><summary>AdaBoost vs Gradient Boosting?</summary>
+        <p><b>AdaBoost</b> re-weights misclassified samples and weights each learner by its error (exponential loss). <b>Gradient Boosting</b> fits each new tree to the negative gradient (residuals) of <i>any</i> differentiable loss. AdaBoost is a special case.</p></details>
+      <details><summary>How do you stop gradient boosting from overfitting?</summary>
+        <p>Use a lower <b>learning rate</b> with more trees and <b>early stopping</b> on a validation set. Also shallower trees (max_depth, min_child_weight), row/column subsampling, and L1/L2 regularization.</p></details>
+      <details><summary>XGBoost vs LightGBM vs CatBoost?</summary>
+        <p><b>XGBoost</b>: regularized, level-wise growth, very robust. <b>LightGBM</b>: histograms and leaf-wise growth, the fastest on big data, but can overfit small data. <b>CatBoost</b>: ordered boosting and native categorical features, with great defaults.</p></details>
+      <details><summary>Random Forest or Gradient Boosting: which first?</summary>
+        <p><b>RF</b> makes a strong, low-tuning baseline: it's parallel and robust to noise. <b>GBM</b> usually wins on accuracy for tabular data but needs tuning and is more sensitive to noise and outliers.</p></details>
+      <details><summary>Stacking: how do you avoid leakage?</summary>
+        <p>Train the meta-model on <b>out-of-fold</b> predictions from the base models, never on predictions for rows they were trained on. Keep the meta-model simple, e.g. logistic regression.</p></details>
+      <details><summary>Caveats of tree feature importance?</summary>
+        <p>Impurity-based (Gini) importance is <b>biased toward high-cardinality</b> features and is computed on the training data. Prefer <b>permutation importance</b> on validation data, or <b>SHAP</b> values.</p></details>
+      <details><summary>Why is XGBoost so popular?</summary>
+        <p>It combines regularized boosting, second-order gradients, sparsity-aware handling of missing values, parallel split finding, and early stopping. It's very strong on tabular data.</p></details>
+    </div>
+  </section>
+
+  <section class="slide t-eval" data-id="qa-evaluation" data-section="Interview Q&amp;A" data-title="Q&amp;A: Evaluation">
+    <div class="kicker">Interview Q&amp;A · metrics, ROC, AUC</div>
+    <h2>Evaluation questions <button class="qa-all">Reveal all</button></h2>
+    <div class="qa">
+      <details><summary>Why can accuracy be misleading?</summary>
+        <p>With imbalanced classes, always predicting the majority class gives high accuracy and <b>zero recall</b>. Use precision, recall, F1, or PR-AUC instead.</p></details>
+      <details><summary>Precision vs recall: which for cancer screening? For spam?</summary>
+        <p>Cancer: <b>recall</b>, because a missed case (FN) is worse than a false alarm. Spam: <b>precision</b>, because hiding a real email (FP) is worse than letting spam through.</p></details>
+      <details><summary>Type I vs Type II error?</summary>
+        <p><b>Type I = False Positive</b>: a false alarm, e.g. a healthy person flagged as sick. <b>Type II = False Negative</b>: a miss, e.g. a sick person told they're healthy.</p></details>
+      <details><summary>Sensitivity vs specificity?</summary>
+        <p><b>Sensitivity = TPR = recall</b> = TP/(TP+FN). <b>Specificity = TNR</b> = TN/(TN+FP). Moving the threshold trades one against the other, and the ROC curve shows that trade-off (FPR = 1 − specificity).</p></details>
+      <details><summary>Explain AUC to a non-technical person.</summary>
+        <p>Pick one fraudulent and one legitimate transaction at random. AUC is how often the model gives the fraud the <b>higher risk score</b>. 0.5 is a coin flip; 1.0 is always right.</p></details>
+      <details><summary>What does AUC = 0.5 mean? What about 0.3?</summary>
+        <p>0.5 is no better than random ranking. 0.3 means the ranking is <b>inverted</b>: flip the predictions to get 0.7, and check whether the labels are swapped.</p></details>
+      <details><summary>Does changing the threshold change the ROC curve?</summary>
+        <p><b>No.</b> The curve depends only on how the model <i>ranks</i> examples. The threshold just moves you to a different point along it.</p></details>
+      <details><summary>When do you prefer PR-AUC over ROC-AUC?</summary>
+        <p>When positives are <b>rare</b> and the positive class is what you care about (fraud, rare disease). ROC-AUC looks inflated there because the many TNs keep FPR low.</p></details>
+      <details><summary>Why does F1 use the harmonic mean?</summary>
+        <p>It punishes imbalance. With P = 1.0 and R = 0.01, the arithmetic mean is 0.5 but <b>F1 ≈ 0.02</b>. A high F1 needs both precision and recall to be good.</p></details>
+      <details><summary>How do you handle imbalanced data?</summary>
+        <p>Use a stratified split, <b>class weights</b>, and resampling (SMOTE or undersampling, on train only). <b>Tune the threshold</b> and judge with PR-AUC, F1, or recall at a fixed precision.</p></details>
+      <details><summary>What is log loss, and why report it alongside AUC?</summary>
+        <p>Log loss penalises <b>confident wrong probabilities</b>, so it checks calibration as well as ranking. AUC only checks ranking.</p></details>
+      <details><summary>Why use stratified k-fold cross-validation?</summary>
+        <p>It keeps the <b>class ratio</b> the same in every fold, which gives stable, honest estimates, especially for imbalanced data. Average the metric across the folds.</p></details>
+    </div>
+  </section>
+
+  <div class="foot">
+    <span id="ftitle">ML Interview Prep · Part 1</span>
+    <div class="nav">
+      <button id="home" class="lbtn" aria-label="Index" title="Index (I)">☰ Index</button>
+      <button id="reload" class="lbtn" aria-label="Refresh" title="Refresh (R) — stays on this slide">↻ Refresh</button>
+      <button id="prev" aria-label="Previous slide">‹</button>
+      <span id="count" style="min-width:52px; text-align:center; font-variant-numeric: tabular-nums">1 / 1</span>
+      <button id="next" aria-label="Next slide">›</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   THE ALGORITHM TREE — single source of truth. Edit here to grow the map.
+   string        → algorithm leaf (id auto-generated from the label)
+   {id, label,…} → category; `tone` colours the branch (inherited by children)
+   ===================================================================== */
+const TREE = {
+  id: 'ml', label: 'Machine Learning', tone: 'root', children: [
+    { id: 'sup', label: 'Supervised', tone: 'sup', children: [
+      { id: 'regression', label: 'Regression', children: [
+        'Linear Regression', 'Ridge / Lasso / ElasticNet', 'Polynomial Regression' ] },
+      { id: 'classification', label: 'Classification', children: [
+        'Logistic Regression', 'Naive Bayes' ] },
+      { id: 'both', label: 'Both (reg + class)', children: [
+        'K-Nearest Neighbors', 'Decision Tree (CART)', 'SVM (SVC / SVR)', 'Neural Networks' ] },
+      { id: 'ens', label: 'Ensemble', tone: 'ens', children: [
+        { id: 'bagging', label: 'Bagging', children: [ 'Bagged Trees', 'Random Forest', 'Extra Trees' ] },
+        { id: 'boosting', label: 'Boosting', children: [
+          'AdaBoost', 'Gradient Boosting (GBM)', 'XGBoost', 'LightGBM', 'CatBoost' ] },
+        { id: 'stacking', label: 'Stacking' },
+        { id: 'voting', label: 'Voting / Averaging' } ] } ] },
+    { id: 'unsup', label: 'Unsupervised', tone: 'unsup', children: [
+      { id: 'clustering', label: 'Clustering', children: [
+        'K-Means', 'Hierarchical', 'DBSCAN', 'Gaussian Mixture (GMM)' ] },
+      { id: 'dim-reduction', label: 'Dimensionality Reduction', children: [
+        'PCA', 'SVD', 't-SNE', 'UMAP', 'Autoencoders' ] },
+      { id: 'association-rules', label: 'Association Rules', children: [ 'Apriori', 'FP-Growth' ] },
+      { id: 'anomaly-detection', label: 'Anomaly Detection', children: [
+        'Isolation Forest', 'One-Class SVM', 'Local Outlier Factor' ] } ] },
+    { id: 'semi', label: 'Semi-supervised', tone: 'later', later: true },
+    { id: 'rl', label: 'Reinforcement', tone: 'later', later: true }
+  ]
+};
+
+const TONE = { root: '--text-primary', sup: '--s1', unsup: '--s3', ens: '--s2', later: '--text-muted' };
+const NODES = new Map();
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+(function normalize(n, parent, tone) {
+  if (typeof n === 'string') n = { label: n };
+  n.id = n.id || slug(n.label);
+  n.tone = n.tone || tone;
+  n.parent = parent;
+  n.isCat = !!n.children || !parent;          // categories may be empty (e.g. Stacking)
+  NODES.set(n.id, n);
+  n.children = (n.children || []).map(c => normalize(c, n, n.tone));
+  return n;
+})(TREE, null, 'root');
+
+const ctx = document.createElement('canvas').getContext('2d');
+const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+const textW = (s, wt) => { ctx.font = `${wt} 13px ${FONT}`; return ctx.measureText(s).width; };
+const SVGNS = 'http://www.w3.org/2000/svg';
+const mk = (tag, attrs, style) => {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (style) e.setAttribute('style', style);
+  return e;
+};
+
+function renderTree(el) {
+  const root = NODES.get(el.dataset.root || 'ml');
+  if (!el._open) {
+    el._open = el.dataset.open === 'all' ? new Set(NODES.keys())
+      : new Set((el.dataset.open || '').split(',').map(s => s.trim()).filter(Boolean));
+  }
+  const open = el._open;
+  const focus = el.dataset.focus ? NODES.get(el.dataset.focus) : null;
+  const hot = new Set();
+  if (focus) {
+    for (let a = focus; a; a = a.parent) hot.add(a);
+    (function down(n) { hot.add(n); n.children.forEach(down); })(focus);
+  }
+
+  const ROW = 28, GAP = 30, PAD = 12, H = 22;
+  const P = new Map();
+  // data-left="sup,..." → mind-map: those root branches grow to the LEFT, the rest to the right
+  const leftIds = new Set((el.dataset.left || '').split(',').map(s => s.trim()).filter(Boolean));
+  const ys = { '1': PAD + ROW / 2, '-1': PAD + ROW / 2 };       // separate row counters per side
+  const measure = (n, hidden) => {
+    const label = n.label + (n.later ? ' (later)' : '');
+    const w = textW(label, n.isCat ? 700 : 500) + 22 + (n.isCat ? 0 : 10) + (hidden ? textW('+' + hidden, 600) + 10 : 0);
+    return { label, w };
+  };
+  // anchor = left edge when growing right (dir 1), right edge when growing left (dir -1)
+  function place(n, d, anchor, dir) {
+    const kids = open.has(n.id) ? n.children : [];
+    const hidden = kids.length ? 0 : n.children.length;
+    const { label, w } = measure(n, hidden);
+    const p = { n, d, dir, kids, hidden, label, w, x: dir > 0 ? anchor : anchor - w };
+    P.set(n, p);
+    if (kids.length) {
+      kids.forEach(k => place(k, d + 1, dir > 0 ? p.x + w + GAP : p.x - GAP, dir));
+      p.y = (P.get(kids[0]).y + P.get(kids[kids.length - 1]).y) / 2;
+    } else { p.y = ys[dir]; ys[dir] += ROW; }
+    return p;
+  }
+  // root
+  const rKids = open.has(root.id) ? root.children : [];
+  const rm = measure(root, rKids.length ? 0 : root.children.length);
+  const rp = { n: root, d: 0, dir: 1, kids: rKids, hidden: rKids.length ? 0 : root.children.length, label: rm.label, w: rm.w, x: 0 };
+  P.set(root, rp);
+  const L = rKids.filter(k => leftIds.has(k.id)), R = rKids.filter(k => !leftIds.has(k.id));
+  L.forEach(k => place(k, 1, -GAP, -1));
+  R.forEach(k => place(k, 1, rp.w + GAP, 1));
+  // vertically centre the shorter side against the taller one, then place the root between them
+  const span = side => side.length ? P.get(side[side.length - 1]).y - P.get(side[0]).y : 0;
+  if (L.length && R.length) {
+    const shift = (span(R) - span(L)) / 2, mover = shift > 0 ? -1 : 1;
+    for (const q of P.values()) if (q !== rp && q.dir === mover) q.y += Math.abs(shift);
+    rp.y = (P.get(R[0]).y + P.get(R[R.length - 1]).y) / 2;
+  } else if (rKids.length) {
+    rp.y = (P.get(rKids[0]).y + P.get(rKids[rKids.length - 1]).y) / 2;
+  } else rp.y = PAD + ROW / 2;
+  // normalise to a positive bounding box
+  let minX = Infinity, maxX = -Infinity, maxY = 0;
+  for (const q of P.values()) { minX = Math.min(minX, q.x); maxX = Math.max(maxX, q.x + q.w); maxY = Math.max(maxY, q.y); }
+  for (const q of P.values()) q.x += PAD - minX;
+  const W = maxX - minX + 2 * PAD, HT = maxY + ROW / 2 + PAD;
+
+  const svg = mk('svg', { viewBox: `0 0 ${W} ${HT}`, role: 'img', 'aria-label': `Algorithm tree: ${root.label}` });
+  const gE = mk('g'), gN = mk('g');
+  svg.append(gE, gN);
+  const dim = n => focus && !hot.has(n);
+
+  for (const p of P.values()) {
+    for (const k of p.kids) {
+      const c = P.get(k), sg = c.dir;               // +1 child is to the right, -1 to the left
+      const x0 = sg > 0 ? p.x + p.w : p.x, x1 = sg > 0 ? c.x : c.x + c.w, mid = x0 + sg * GAP / 2;
+      const lit = focus && hot.has(k) && hot.has(p.n);
+      gE.append(mk('path', {
+        d: `M${x0},${p.y} H${mid - sg * 8} C${mid},${p.y} ${mid},${c.y} ${mid + sg * 8},${c.y} H${x1}`, fill: 'none'
+      }, `stroke: var(${lit ? TONE[k.tone] : '--edge'}); stroke-width: ${lit ? 2 : 1.3}; opacity: ${dim(k) ? .35 : 1}`));
+    }
+  }
+
+  for (const p of P.values()) {
+    const n = p.n, x = p.x, tone = `var(${TONE[n.tone]})`;
+    const g = mk('g', {}, `opacity: ${dim(n) ? .35 : 1}`);
+    let fill, stroke, txt, wt = n.isCat ? 700 : 500, dash = '';
+    if (n.tone === 'root') { fill = 'var(--text-primary)'; stroke = fill; txt = 'var(--page)'; }
+    else if (n.later) { fill = 'var(--surface-1)'; stroke = tone; txt = 'var(--text-muted)'; dash = 'stroke-dasharray: 4 3;'; }
+    else if (n.isCat) { fill = `color-mix(in srgb, ${tone} 16%, var(--surface-1))`; stroke = tone; txt = 'var(--text-primary)'; }
+    else { fill = 'var(--surface-1)'; stroke = 'var(--border)'; txt = 'var(--text-primary)'; }
+    const sw = focus === n ? 2.6 : 1.3;
+    g.append(mk('rect', { x, y: p.y - H / 2, width: p.w, height: H, rx: 6 },
+      `fill: ${fill}; stroke: ${stroke}; stroke-width: ${sw}; ${dash}`));
+    let tx = x + 11;
+    if (!n.isCat) { g.append(mk('circle', { cx: x + 10, cy: p.y, r: 3.2 }, `fill: ${tone}`)); tx = x + 20; }
+    const t = mk('text', { x: tx, y: p.y + 4.4 }, `fill: ${txt}; font: ${wt} 13px ${FONT}`);
+    t.textContent = p.label;
+    g.append(t);
+    if (p.hidden) {
+      const b = mk('text', { x: x + p.w - 9, y: p.y + 4.4, 'text-anchor': 'end' },
+        `fill: var(--text-muted); font: 600 12px ${FONT}`);
+      b.textContent = '+' + p.hidden;
+      g.append(b);
+    }
+    if (n.children.length) {
+      g.setAttribute('class', 'cat');
+      const title = mk('title'); title.textContent = open.has(n.id) ? 'Click to collapse' : 'Click to expand';
+      g.append(title);
+      g.addEventListener('click', () => {
+        open.has(n.id) ? open.delete(n.id) : open.add(n.id);
+        renderTree(el);
+      });
+    }
+    gN.append(g);
+  }
+
+  // fit inside the panel (never upscale so text stays consistent)
+  const cw = el.clientWidth - 20, ch = el.clientHeight - 20;
+  if (cw <= 0 || ch <= 0) return;                       // slide not visible yet
+  const s = Math.min(el.classList.contains('zmax') ? 1.8 : 1, cw / W, ch / HT);
+  svg.setAttribute('width', W * s);
+  svg.setAttribute('height', HT * s);
+  const host = el.querySelector(':scope > .zinner') || el;
+  host.querySelector(':scope > svg')?.remove();
+  host.append(svg);
+}
+
+/* ===================== zoom / pan for any diagram =====================
+   .tree panels are zoomable automatically; add `data-zoom` to any other
+   element (svg, div) to make it zoomable too. */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const stageScale = () => document.getElementById('stage').getBoundingClientRect().width / 1280;
+
+function setMax(box, on) {
+  box.classList.toggle('zmax', on);
+  box.querySelector('[data-a="max"]').textContent = on ? '✕' : '⤢';
+  box.querySelector('[data-a="max"]').title = on ? 'Close (Esc)' : 'Expand';
+  const z = box._z; z.s = 1; z.x = 0; z.y = 0;
+  if (box.classList.contains('tree')) renderTree(box);
+  else if (on) {                                        // fit HTML/fixed-size content to the big view
+    const c = z.inner.firstElementChild;
+    if (c && !c.classList.contains('chart'))
+      z.s = clamp(Math.min(box.clientWidth * .9 / c.offsetWidth, box.clientHeight * .8 / c.offsetHeight), 1, 4);
+  }
+  z.apply();
+}
+
+function makeZoomable(box) {
+  if (box._z) return;
+  box.classList.add('zbox');
+  const inner = document.createElement('div');
+  inner.className = 'zinner';
+  [...box.childNodes].forEach(c => { if (!c.classList || !c.classList.contains('tree-label')) inner.append(c); });
+  box.append(inner);
+  const ctl = document.createElement('div');
+  ctl.className = 'zctl';
+  ctl.innerHTML = '<button data-a="in" title="Zoom in">+</button><button data-a="out" title="Zoom out">−</button>' +
+    '<button data-a="reset" title="Reset view">⟲</button><button data-a="max" title="Expand">⤢</button>';
+  const hint = document.createElement('div');
+  hint.className = 'zhint';
+  hint.textContent = 'Scroll / pinch to zoom · drag to pan · double-click to reset · Esc to close';
+  box.append(ctl, hint);
+
+  const z = box._z = { s: 1, x: 0, y: 0, inner };
+  z.apply = () => { inner.style.transform = `translate(${z.x}px, ${z.y}px) scale(${z.s})`; };
+  const zoomAt = (f, px, py) => {                       // keep the point under the cursor fixed
+    const s2 = clamp(z.s * f, 0.4, 8);
+    z.x = px - (px - z.x) * s2 / z.s; z.y = py - (py - z.y) * s2 / z.s; z.s = s2; z.apply();
+  };
+  const local = e => {                                  // cursor → box-centre coords in stage units
+    const r = box.getBoundingClientRect(), k = stageScale();
+    return [(e.clientX - r.left - r.width / 2) / k, (e.clientY - r.top - r.height / 2) / k];
+  };
+
+  ctl.addEventListener('click', e => {
+    const a = e.target.dataset.a; if (!a) return;
+    if (a === 'in') zoomAt(1.3, 0, 0);
+    else if (a === 'out') zoomAt(1 / 1.3, 0, 0);
+    else if (a === 'reset') { z.s = 1; z.x = 0; z.y = 0; z.apply(); }
+    else if (a === 'max') setMax(box, !box.classList.contains('zmax'));
+  });
+  box.addEventListener('wheel', e => {
+    e.preventDefault();
+    const [px, py] = local(e);
+    zoomAt(Math.exp(-e.deltaY * 0.0015), px, py);
+  }, { passive: false });
+  inner.addEventListener('dblclick', () => { z.s = 1; z.x = 0; z.y = 0; z.apply(); });
+
+  let drag = null;
+  inner.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    box._suppress = false;
+    drag = { x: e.clientX, y: e.clientY, tx: z.x, ty: z.y, moved: false };
+  });
+  inner.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const k = stageScale(), dx = (e.clientX - drag.x) / k, dy = (e.clientY - drag.y) / k;
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) < 4) return;               // small moves are still clicks
+      drag.moved = true; inner.setPointerCapture(e.pointerId); inner.classList.add('drag');
+    }
+    z.x = drag.tx + dx; z.y = drag.ty + dy; z.apply();
+  });
+  const end = () => { if (drag && drag.moved) box._suppress = true; drag = null; inner.classList.remove('drag'); };
+  inner.addEventListener('pointerup', end);
+  inner.addEventListener('pointercancel', end);
+  box.addEventListener('click', e => {                  // a drag shouldn't also toggle a tree node
+    if (box._suppress) { e.stopPropagation(); e.preventDefault(); box._suppress = false; }
+  }, true);
+}
+
+document.querySelectorAll('.tree').forEach(makeZoomable);
+document.querySelectorAll('[data-zoom]').forEach(el => {
+  const box = document.createElement('div');
+  el.before(box); box.append(el);
+  makeZoomable(box);
+});
+
+/* ===================== ROC / threshold charts ===================== */
+const RX = v => 52 + v * 250, RY = v => 262 - v * 250;
+function rocFrame() {
+  let g = '';
+  for (let i = 0; i <= 4; i++) {
+    const v = i / 4;
+    g += `<line class="gridl" x1="${RX(v)}" y1="${RY(0)}" x2="${RX(v)}" y2="${RY(1)}"/><line class="gridl" x1="${RX(0)}" y1="${RY(v)}" x2="${RX(1)}" y2="${RY(v)}"/>`;
+    g += `<text class="lbl" x="${RX(v)}" y="${RY(0) + 14}" text-anchor="middle">${v}</text><text class="lbl" x="${RX(0) - 6}" y="${RY(v) + 4}" text-anchor="end">${v}</text>`;
+  }
+  g += `<line x1="${RX(0)}" y1="${RY(0)}" x2="${RX(1)}" y2="${RY(1)}" style="stroke: var(--text-muted); stroke-width: 1.3; stroke-dasharray: 5 4"/>`;
+  g += `<text class="lbl" x="${RX(.5)}" y="${RY(0) + 32}" text-anchor="middle">False Positive Rate (FPR)</text>`;
+  g += `<text class="lbl" transform="translate(14 ${RY(.5)}) rotate(-90)" text-anchor="middle">True Positive Rate (TPR = recall)</text>`;
+  return g;
+}
+const polyPath = pts => pts.map((p, i) => `${i ? 'L' : 'M'}${RX(p[0]).toFixed(1)},${RY(p[1]).toFixed(1)}`).join(' ');
+
+(function rocDemo() {                                   // static illustration: excellent / fair / random
+  const svg = document.getElementById('roc-demo'); if (!svg) return;
+  const curve = k => Array.from({ length: 51 }, (_, i) => [i / 50, Math.pow(i / 50, k)]);
+  const ex = curve(0.1), fair = curve(0.4);
+  let g = rocFrame();
+  g += `<path d="${polyPath(ex)} L${RX(1)},${RY(0)} Z" style="fill: var(--s3); opacity: .12"/>`;
+  g += `<path d="M${RX(0)},${RY(0)} L${RX(0)},${RY(1)} L${RX(1)},${RY(1)}" fill="none" style="stroke: var(--text-primary); stroke-width: 1.5; stroke-dasharray: 2 3"/>`;
+  g += `<path d="${polyPath(ex)}" fill="none" style="stroke: var(--s3); stroke-width: 2.5"/>`;
+  g += `<path d="${polyPath(fair)}" fill="none" style="stroke: var(--s1); stroke-width: 2.5"/>`;
+  const legend = [                                     // legend in the empty lower-right corner
+    ['perfect (AUC 1.0)', 'var(--text-primary)', '2 3', 1.5],
+    ['excellent (AUC ≈ 0.91)', 'var(--s3)', '', 2.5],
+    ['fair (AUC ≈ 0.71)', 'var(--s1)', '', 2.5],
+    ['random (AUC 0.5)', 'var(--text-muted)', '5 4', 1.3]];
+  legend.forEach(([label, c, dash, w], i) => {
+    const y = RY(.36 - i * .075), x = RX(.47);
+    g += `<line x1="${x}" y1="${y - 4}" x2="${x + 20}" y2="${y - 4}" style="stroke: ${c}; stroke-width: ${w}; stroke-dasharray: ${dash || 'none'}"/>`;
+    g += `<text x="${x + 26}" y="${y}" style="fill: var(--text-secondary); font-size: 11px">${label}</text>`;
+  });
+  g += `<text x="${RX(.47)}" y="${RY(.36 - 4 * .075)}" style="fill: var(--text-muted); font-size: 10px">green shading = area under curve</text>`;
+  svg.innerHTML = g;
+})();
+
+/* interactive playground: fixed random samples, so the picture is stable between refreshes */
+const rng = seed => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+const gauss = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+const SIM = (() => { const r = rng(42); return {
+  neg: Array.from({ length: 200 }, () => gauss(r)), pos: Array.from({ length: 100 }, () => gauss(r)) }; })();
+
+function updateSim() {
+  const thrEl = document.getElementById('thr'); if (!thrEl) return;
+  const t = +thrEl.value, sep = +document.getElementById('sep').value, sd = 0.14;
+  const sc = z => Math.min(0.999, Math.max(0, z));
+  const neg = SIM.neg.map(z => sc(0.5 - sep / 2 + sd * z)), pos = SIM.pos.map(z => sc(0.5 + sep / 2 + sd * z));
+  const TP = pos.filter(v => v >= t).length, FN = pos.length - TP, FP = neg.filter(v => v >= t).length, TN = neg.length - FP;
+
+  // --- distributions ---
+  const B = 20, hn = Array(B).fill(0), hp = Array(B).fill(0);
+  neg.forEach(v => hn[Math.min(B - 1, Math.floor(v * B))]++);
+  pos.forEach(v => hp[Math.min(B - 1, Math.floor(v * B))]++);
+  const m = Math.max(...hn, ...hp), X0 = 40, PW = 465, BASE = 190, PH = 150, bw = PW / B, tx = X0 + t * PW;
+  let g = `<rect x="${tx}" y="${BASE - PH - 12}" width="${X0 + PW - tx}" height="${PH + 12}" style="fill: color-mix(in srgb, var(--s4) 12%, transparent)"/>`;
+  g += `<line class="axis" x1="${X0}" y1="${BASE}" x2="${X0 + PW}" y2="${BASE}"/>`;
+  for (let i = 0; i <= 4; i++) g += `<text class="lbl" x="${X0 + i / 4 * PW}" y="${BASE + 14}" text-anchor="middle">${i / 4}</text>`;
+  g += `<text class="lbl" x="${X0 + PW / 2}" y="${BASE + 30}" text-anchor="middle">model score (predicted probability of "positive")</text>`;
+  for (let i = 0; i < B; i++) {
+    const hN = hn[i] / m * PH, hP = hp[i] / m * PH, x = X0 + i * bw + 1;
+    g += `<rect x="${x}" y="${BASE - hN}" width="${bw - 2}" height="${hN}" style="fill: var(--s1); opacity: .6"/>`;
+    g += `<rect x="${x}" y="${BASE - hP}" width="${bw - 2}" height="${hP}" style="fill: var(--s2); opacity: .6"/>`;
+  }
+  g += `<line x1="${tx}" y1="${BASE - PH - 14}" x2="${tx}" y2="${BASE}" style="stroke: var(--text-primary); stroke-width: 2.5"/>`;
+  g += `<text x="${tx - 6}" y="${BASE - PH - 2}" text-anchor="end" style="fill: var(--text-secondary); font-size: 11px">← predicted −</text>`;
+  g += `<text x="${tx + 6}" y="${BASE - PH - 2}" style="fill: var(--text-secondary); font-size: 11px; font-weight: 700">predicted + →</text>`;
+  g += `<rect x="${X0}" y="6" width="10" height="10" style="fill: var(--s1); opacity: .75"/><text class="lbl" x="${X0 + 14}" y="15">actual negative (healthy)</text>`;
+  g += `<rect x="${X0 + 175}" y="6" width="10" height="10" style="fill: var(--s2); opacity: .75"/><text class="lbl" x="${X0 + 189}" y="15">actual positive (sick)</text>`;
+  document.getElementById('dist-live').innerHTML = g;
+
+  // --- ROC + AUC ---
+  const all = neg.map(v => [v, 0]).concat(pos.map(v => [v, 1])).sort((a, b) => b[0] - a[0]);
+  const pts = [[0, 0]]; let tp = 0, fp = 0, auc = 0;
+  all.forEach((d, i) => {
+    d[1] ? tp++ : fp++;
+    if (i === all.length - 1 || all[i + 1][0] !== d[0]) {
+      const p = [fp / neg.length, tp / pos.length], q = pts[pts.length - 1];
+      auc += (p[0] - q[0]) * (p[1] + q[1]) / 2; pts.push(p);
+    }
+  });
+  const cx = FP / neg.length, cy = TP / pos.length;
+  let r = rocFrame();
+  r += `<path d="${polyPath(pts)} L${RX(1)},${RY(0)} Z" style="fill: var(--s4); opacity: .14"/>`;
+  r += `<path d="${polyPath(pts)}" fill="none" style="stroke: var(--s4); stroke-width: 2.5"/>`;
+  r += `<circle cx="${RX(cx)}" cy="${RY(cy)}" r="6.5" style="fill: var(--text-primary); stroke: var(--surface-1); stroke-width: 2"/>`;
+  r += `<text x="${RX(cx) + (cx > .6 ? -10 : 10)}" y="${RY(cy) + 16}" text-anchor="${cx > .6 ? 'end' : 'start'}" style="fill: var(--text-primary); font-size: 11px; font-weight: 700">threshold ${t.toFixed(2)}</text>`;
+  r += `<text x="${RX(.97)}" y="${RY(.06)}" text-anchor="end" style="fill: var(--s4); font-size: 14px; font-weight: 800">AUC = ${auc.toFixed(3)}</text>`;
+  document.getElementById('roc-live').innerHTML = r;
+
+  // --- numbers ---
+  const pct = v => isFinite(v) ? (v * 100).toFixed(1) + '%' : '—';
+  const prec = TP / (TP + FP), rec = TP / (TP + FN);
+  const set = (id, v) => { document.getElementById(id).textContent = v; };
+  set('c-tp', TP); set('c-fn', FN); set('c-fp', FP); set('c-tn', TN);
+  set('m-tpr', pct(rec)); set('m-fpr', pct(FP / (FP + TN))); set('m-prec', pct(prec));
+  set('m-acc', pct((TP + TN) / (TP + TN + FP + FN)));
+  set('m-f1', TP ? (2 * prec * rec / (prec + rec)).toFixed(2) : '—'); set('m-auc', auc.toFixed(3));
+  set('thr-v', t.toFixed(2)); set('sep-v', (+document.getElementById('sep').value).toFixed(2));
+}
+['thr', 'sep'].forEach(id => document.getElementById(id)?.addEventListener('input', updateSim));
+updateSim();
+
+/* ============================ deck navigation ============================ */
+const stage = document.getElementById('stage');
+const slides = [...document.querySelectorAll('.slide')];
+
+/* Index slide: built from data-section / data-title, so new slides appear automatically */
+const SECTION_TONE = { Intro: '--accent', Supervised: '--s1', Unsupervised: '--s3', Ensembles: '--s2',
+  Evaluation: '--s4', Recap: '--text-primary', 'Interview Q&A': '--accent' };
+const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+(function buildIndex() {
+  const host = document.getElementById('toc'); if (!host) return;
+  const groups = new Map();
+  slides.forEach((s, i) => {
+    const sec = s.dataset.section || 'Other';
+    if (!groups.has(sec)) groups.set(sec, []);
+    groups.get(sec).push([i, s]);
+  });
+  for (const [sec, list] of groups) {
+    const card = document.createElement('div');
+    card.className = 'toc-card';
+    card.style.setProperty('--tone', `var(${SECTION_TONE[sec] || '--accent'})`);
+    card.innerHTML = `<h4><a href="#${list[0][1].dataset.id}">${esc(sec)}</a></h4><ol>` +
+      list.map(([i, s]) => `<li><a href="#${s.dataset.id}"><span class="num">${i + 1}</span>${esc(s.dataset.title)}</a></li>`).join('') + '</ol>';
+    host.append(card);
+  }
+})();
+
+/* URL hash = slide id (e.g. #bagging) or slide number (e.g. #7) */
+const slideFromHash = h => {
+  h = decodeURIComponent(h.replace(/^#/, ''));
+  if (!h) return 0;
+  if (/^\d+$/.test(h)) return +h - 1;
+  const i = slides.findIndex(s => s.dataset.id === h);
+  return i < 0 ? 0 : i;
+};
+addEventListener('hashchange', () => show(slideFromHash(location.hash)));
+
+document.querySelectorAll('.qa-all').forEach(b => b.addEventListener('click', () => {
+  const ds = [...b.closest('.slide').querySelectorAll('details')];
+  const open = ds.some(d => !d.open);
+  ds.forEach(d => { d.open = open; });
+  b.textContent = open ? 'Hide all' : 'Reveal all';
+}));
+let cur = 0;
+
+function fit() {
+  const s = Math.min(innerWidth / 1280, innerHeight / 720) * 0.97;
+  stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+}
+function show(i) {
+  cur = Math.max(0, Math.min(slides.length - 1, i));
+  document.querySelectorAll('.zbox.zmax').forEach(b => {
+    b.classList.remove('zmax'); b.querySelector('[data-a="max"]').textContent = '⤢';
+    Object.assign(b._z, { s: 1, x: 0, y: 0 }); b._z.apply();
+  });
+  slides.forEach((s, j) => s.classList.toggle('active', j === cur));
+  slides[cur].querySelectorAll('.tree').forEach(renderTree);
+  document.getElementById('count').textContent = `${cur + 1} / ${slides.length}`;
+  document.getElementById('prog').style.width = `${((cur + 1) / slides.length) * 100}%`;
+  document.getElementById('ftitle').textContent = `ML Interview Prep · Part 1 · ${slides[cur].dataset.title || ''}`;
+  history.replaceState(null, '', '#' + (slides[cur].dataset.id || cur + 1));
+}
+
+document.getElementById('home').onclick = () => show(slides.findIndex(s => s.dataset.id === 'index'));
+document.getElementById('reload').onclick = () => location.reload();   // the URL hash keeps the current slide
+document.getElementById('prev').onclick = () => show(cur - 1);
+document.getElementById('next').onclick = () => show(cur + 1);
+addEventListener('keydown', e => {
+  if (e.target.closest('summary, input, textarea, [contenteditable="true"]')) return;
+  const open = document.querySelector('.zbox.zmax');
+  if (e.key === 'Escape' && open) { setMax(open, false); return; }
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); show(cur + 1); }
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); show(cur - 1); }
+  else if (e.key === 'Home') show(0);
+  else if (e.key === 'i' || e.key === 'I') show(slides.findIndex(s => s.dataset.id === 'index'));
+  else if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey) location.reload();
+  else if (e.key === 'End') show(slides.length - 1);
+  else if (e.key === 'd' || e.key === 'D') {
+    const dark = getComputedStyle(document.body).colorScheme === 'dark';
+    document.documentElement.dataset.theme = dark ? 'light' : 'dark';
+  }
+});
+addEventListener('resize', fit);
+fit();
+show(slideFromHash(location.hash));
+</script>
+</body>
+</html>
