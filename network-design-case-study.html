@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Network Design Case Study: 1 Factory → 3 DCs → 4 Stores</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --page: #f4f3f0; --surface-1: #fcfcfb; --surface-2: #f0efec; --border: #e2e0da;
+    --text-primary: #0b0b0b; --text-secondary: #52514e; --text-muted: #7b7a75;
+    --grid: #e6e4de; --accent: #2a78d6;
+    --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --total: #0b0b0b;
+    --good: #0a7a3b; --good-bg: #e3f4ea; --warn: #9a5b00; --warn-bg: #fdf1dc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --page: #111110; --surface-1: #1a1a19; --surface-2: #232321; --border: #33332f;
+      --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #8f8e86;
+      --grid: #2c2c29; --accent: #3987e5;
+      --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --total: #f0efec;
+      --good: #5fd18e; --good-bg: #16301f; --warn: #f0b24a; --warn-bg: #33270f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); }
+  .viz-root { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text-primary);
+    background: var(--page); line-height: 1.5; padding: 24px 16px 64px; }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 20px; margin: 0 0 12px; }
+  h3 { font-size: 15px; margin: 0 0 6px; }
+  .sub { color: var(--text-secondary); margin: 0 0 24px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
+  .prompt { border-left: 4px solid var(--accent); font-size: 16px; }
+  .muted { color: var(--text-muted); font-size: 13px; }
+  .words { color: var(--text-secondary); font-size: 14px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .chip { border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary);
+    border-radius: 999px; padding: 6px 14px; font-size: 13px; cursor: pointer; font: inherit; font-size: 13px; }
+  .chip.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: var(--text-secondary); font-size: 14px; }
+  .inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 16px; margin-top: 12px; }
+  .inputs label { font-size: 13px; color: var(--text-secondary); display: flex; flex-direction: column; gap: 4px; }
+  .inputs input, select { background: var(--surface-2); color: var(--text-primary); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 8px; font-size: 13px; font-family: inherit; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 16px; }
+  .tile { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; }
+  .tile .lab { font-size: 12px; color: var(--text-secondary); }
+  .tile .val { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .tile .delta { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .verdict { margin-top: 14px; padding: 12px 14px; border-radius: 10px; font-size: 14px; }
+  .verdict.good { background: var(--good-bg); color: var(--good); }
+  .verdict.warn { background: var(--warn-bg); color: var(--warn); }
+  .verdict b { color: inherit; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); margin: 8px 0; }
+  .legend span { display: flex; align-items: center; gap: 6px; }
+  .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+  svg text { font-family: inherit; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 7px 9px; text-align: right; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-secondary); font-weight: 600; font-size: 12px; }
+  td.l, th.l { text-align: left; }
+  tr.cur td { background: var(--surface-2); font-weight: 600; }
+  tr.off td { color: var(--text-muted); }
+  .tag { font-size: 11px; padding: 2px 7px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+  .tag.maj { background: var(--accent); color: #fff; }
+  .tag.min { background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border); }
+  .tag.ok { background: var(--good-bg); color: var(--good); }
+  .tag.bind { background: var(--warn-bg); color: var(--warn); }
+  .scroll { overflow-x: auto; }
+  .txt td, .txt th { text-align: left; vertical-align: top; }
+  .pos { color: var(--s2); } .neg { color: var(--s1); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  ul, ol { margin: 6px 0 0; padding-left: 20px; } li { margin: 4px 0; }
+  .qa { border-top: 1px solid var(--border); padding: 12px 0; }
+  .qa:first-of-type { border-top: none; padding-top: 0; }
+  .qa .q { font-weight: 600; }
+  .qa .a { color: var(--text-secondary); margin-top: 4px; }
+  code { background: var(--surface-2); padding: 1px 6px; border-radius: 5px; font-size: 13px; }
+  .formula { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: var(--surface-2);
+    padding: 12px 14px; border-radius: 10px; overflow-x: auto; white-space: pre; line-height: 1.7; margin: 8px 0; }
+  .bar { height: 8px; border-radius: 4px; background: var(--grid); position: relative; min-width: 70px; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+  .in { background: var(--good-bg); color: var(--good); }
+  .refresh { position: fixed; top: 14px; right: 14px; z-index: 10; border: 1px solid var(--border);
+    background: var(--surface-1); color: var(--text-primary); border-radius: 999px; padding: 8px 16px;
+    font: inherit; font-size: 14px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.10); }
+  .refresh:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .echelon { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .echelon .box { flex: 1; min-width: 150px; background: var(--surface-2); border-radius: 12px; padding: 12px; font-size: 13px; }
+  .echelon .box b { display: block; font-size: 14px; margin-bottom: 4px; }
+  .echelon .arrow { align-self: center; color: var(--text-muted); font-size: 20px; }
+  .nav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 18px; padding-right: 120px; }
+  .nav .lab { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-right: 4px; }
+  .nav a { text-decoration: none; color: var(--text-primary); border: 1px solid var(--border); background: var(--surface-1);
+    border-radius: 999px; padding: 6px 14px; font-size: 13px; }
+  .nav a:hover { border-color: var(--accent); }
+  .nav a.on { background: var(--accent); color: #fff; border-color: var(--accent); pointer-events: none; }
+  .next { display: block; text-decoration: none; color: inherit; border-left: 4px solid var(--accent); }
+  .next:hover { box-shadow: 0 4px 14px rgba(0,0,0,.08); }
+  .next .t { font-size: 18px; font-weight: 650; margin: 2px 0; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<button class="refresh" onclick="location.reload()" title="Reload the page (F5)">↻ Refresh</button>
+<div class="wrap">
+  <nav class="nav" aria-label="Supply chain case studies"><span class="lab">Supply chain case studies</span><a href="node-count-case-study.html">1 · How many DCs?</a><a href="network-design-case-study.html" class="on" aria-current="page">2 · Factory → DCs → stores</a></nav>
+
+  <h1>Network design: 1 factory → 3 DCs → 4 stores</h1>
+  <p class="sub">A network small enough to write out the whole equation by hand. Learn how to set up the decisions, the cost equation and the rules, then watch the answer change as you edit the numbers.</p>
+
+  <div class="card prompt">
+    <b>The prompt:</b> BrightHome has <b>one factory</b> in Memphis and <b>4 stores</b> (New York, Chicago, Dallas, Los Angeles) that sell <b>400k cases a year</b>.
+    It can run any of <b>3 DCs</b>: East, Central and West. Which DCs should it open, and which DC should serve each store, at the lowest total cost per year?
+    Every store must be within <b><span id="promptMiles"></span> miles</b> of its DC.
+  </div>
+
+  <!-- ============ 1. NETWORK ============ -->
+  <div class="card">
+    <h2>1. The network</h2>
+    <p class="words">Cases flow factory → DC → store. Every case pays for: being made, the truck to the DC, handling inside the DC, and the truck to the store. Every <i>open</i> DC also pays a fixed cost each year (rent, staff, systems).</p>
+    <svg id="diagram" viewBox="0 0 900 380" width="100%" role="img" aria-label="Diagram of the network and the optimal flows"></svg>
+    <p class="muted">The diagram shows the current best answer. Blue lines are lanes in use, labelled with cases per year and cost per case. Dashed lines are allowed but unused. Lanes beyond the promise distance aren't drawn.</p>
+  </div>
+
+  <!-- ============ 2. DATA ============ -->
+  <div class="card">
+    <h2>2. Your data (edit any number)</h2>
+    <p class="muted"><b>Units:</b> everything is <b>per year</b>. Volumes are thousands of cases per year (k / yr). Costs are $ per case, or $K (thousands of dollars) per year.</p>
+    <div class="grid2">
+      <div><h3>DCs</h3><div class="scroll"><table id="dcData"></table></div></div>
+      <div><h3>Stores</h3><div class="scroll"><table id="storeData"></table></div>
+        <h3 style="margin-top:14px">Factory</h3><div class="scroll"><table id="facData"></table></div></div>
+    </div>
+    <h3 style="margin-top:16px">Road miles from each DC to each store</h3>
+    <p class="muted">Green = within the promise, so the lane is allowed. Freight to the store = $<span id="stopLab"></span> per case + $<span id="rateLab"></span> per case per mile.</p>
+    <div class="scroll"><table id="milesTbl"></table></div>
+    <div class="chips" style="margin-top:12px" id="resetBox"></div>
+  </div>
+
+  <!-- ============ 3. THE EQUATION ============ -->
+  <div class="card">
+    <h2>3. Designing the equation, step by step</h2>
+    <p class="muted" style="margin-top:-4px">Every network design model is built from the same 4 parts: <b>decisions</b>, <b>cost per unit</b>, the <b>objective</b> (what to minimize) and the <b>constraints</b> (the rules). Everything below updates with your data.</p>
+
+    <h3 style="margin-top:14px">Step 1 · Decisions: what are we choosing?</h3>
+<div class="formula">y_A, y_B, y_C  ∈ {0, 1}     open DC A, B, C?  (1 = open, 0 = closed)
+x_jk           ≥ 0          k cases per year from DC j to store k   (j = A, B, C;  k = NY, CHI, DAL, LA)</div>
+    <div class="words">That's 3 yes/no decisions and up to 12 lane amounts. With one factory, cases into DC j = cases out of DC j, so the inbound truck doesn't need its own variable.</div>
+
+    <h3 style="margin-top:16px">Step 2 · Cost per case on each path</h3>
+    <div class="words">Add up everything a case pays on its way from the factory, through DC j, to store k:</div>
+<div class="formula">c_jk = freight in to DC j  +  handling at DC j  +  freight out from j to k
+     = inbound_j × fuel      +  handling_j       +  (stop + rate × miles_jk) × fuel</div>
+    <div class="scroll"><table id="pathTbl"></table></div>
+
+    <h3 style="margin-top:16px">Step 3 · Objective: total cost per year (minimize)</h3>
+<div class="formula" id="objBox"></div>
+    <div class="words">Units check: $ per case × k cases = $K. Fixed costs are already in $K. So every term is in <b>$K per year</b>. Always check your units before solving.</div>
+
+    <h3 style="margin-top:16px">Step 4 · Constraints: the rules</h3>
+<div class="formula" id="conBox"></div>
+    <div class="words">The DC capacity rule does two jobs: when y_j = 0 the right side is 0, so a closed DC can't ship anything. That one trick links the yes/no decision to the flows.</div>
+
+    <h3 style="margin-top:16px">Step 5 · Solve: try every combination of DCs</h3>
+    <div class="words">With 3 DCs there are only 2³ − 1 = <b>7</b> combinations. For each one, route the cases on the cheapest allowed lanes within capacity, then add the costs. The cheapest row wins. (With 50 DCs you couldn't list them all, so a solver does this search for you.)</div>
+    <div class="scroll" style="margin-top:8px"><table id="comboTbl"></table></div>
+  </div>
+
+  <!-- ============ 4. ANSWER ============ -->
+  <div class="card">
+    <h2>4. The answer</h2>
+    <div class="muted">Scenarios</div>
+    <div class="chips" id="scen"></div>
+    <details>
+      <summary>Edit cost assumptions</summary>
+      <div class="inputs" id="inputs"></div>
+    </details>
+    <div class="tiles" id="tiles"></div>
+    <div class="verdict" id="verdict"></div>
+
+    <h3 style="margin-top:18px">Cost breakdown</h3>
+    <p class="muted"><span class="tag maj">Major</span> = 10% or more of total cost. <span class="tag min">Minor</span> = under 10%. A minor cost can still break a near-tie between two networks, so check the combinations table.</p>
+    <div class="scroll"><table id="costTbl"></table></div>
+
+    <h3 style="margin-top:18px">How full is each building?</h3>
+    <p class="muted">Use <b>Mode</b> to force a DC open or closed. <b>Value of +10k cases</b> = what you'd save per year if that building could handle 10k more cases a year (its <b>shadow price</b>). Only full buildings have one.</p>
+    <div class="scroll"><table id="dcTbl"></table></div>
+
+    <h3 style="margin-top:18px">Who serves each store</h3>
+    <div class="scroll"><table id="storeTbl"></table></div>
+    <p class="muted" id="sayLine" style="margin-top:12px"></p>
+  </div>
+
+  <!-- ============ 5. CONCEPTS ============ -->
+  <div class="card">
+    <h2>5. Concepts to take away</h2>
+    <div class="grid2">
+      <div>
+        <h3>The 4-part recipe</h3>
+        <ul>
+          <li><b>Decisions:</b> yes/no (open a site) and amounts (cases on a lane).</li>
+          <li><b>Cost per unit:</b> add up every cost a case pays along its path.</li>
+          <li><b>Objective:</b> fixed costs × yes/no + cost per case × cases.</li>
+          <li><b>Constraints:</b> meet demand, stay within capacity, respect the promise.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Fixed vs variable cost</h3>
+        <ul>
+          <li><b>Fixed</b> (rent, staff) is paid once per open DC, whatever the volume. It pushes you toward <b>fewer</b> DCs.</li>
+          <li><b>Variable</b> (freight, handling) is paid per case. Short trips push you toward <b>more</b> DCs near stores.</li>
+          <li>The answer is the balance point between the two.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Capacity and throughput</h3>
+        <ul>
+          <li><b>Capacity</b> = the most a DC can handle in a year. <b>Throughput</b> = what it actually handles.</li>
+          <li>When a DC is <b>full</b>, the next-cheapest DC takes the overflow, even if it's farther away. That's why a store can be split between two DCs.</li>
+          <li><b>Full doesn't always mean valuable.</b> A DC can be exactly full with nothing waiting to use more space. Then its "value of +10k cases" is $0. Capacity is only worth buying where a cheaper path is being blocked.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>The promise removes lanes</h3>
+        <ul>
+          <li>A DC can't serve a store beyond the promise distance, so that lane disappears from the equation.</li>
+          <li>A faster promise means fewer lanes, often more DCs, and a higher cost. That difference is the <b>cost of service</b>.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>6. Try these</h2>
+    <div class="qa"><div class="q">Make the promise faster.</div><div class="a">Click "Faster promise (800 mi)". Long lanes disappear, so New York can only be served from East and Los Angeles only from West. All 3 DCs must open, and the extra cost per year is the cost of the faster promise.</div></div>
+    <div class="qa"><div class="q">Grow demand 25%.</div><div class="a">Click "Demand +25%". DCs fill up, overflow goes to farther DCs, and you can see which building's capacity becomes worth paying for.</div></div>
+    <div class="qa"><div class="q">Make rent expensive.</div><div class="a">Click "Rent ×2". Fixed cost matters more, so the answer moves toward fewer DCs.</div></div>
+    <div class="qa"><div class="q">Fuel doubles.</div><div class="a">Click "Fuel ×2". Freight matters more, so the answer moves toward more DCs closer to stores.</div></div>
+    <div class="qa"><div class="q">Change one number yourself.</div><div class="a">Raise Central's capacity, or Dallas's demand, in section 2. Watch the combinations table: rows change cost, and the winner may switch.</div></div>
+  </div>
+
+  <a class="card next" href="node-count-case-study.html">
+    <div class="muted">Previous case study →</div>
+    <div class="t">1 · How many DCs?</div>
+    <div class="muted">Node count, scaling laws, the general cost equation</div>
+  </a>
+
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// ---------- data (k cases per year; $K per year; $ per case) ----------
+const DCS = [
+  { id: "A", name: "East (Harrisburg)", cap: 250, fixed: 300, hand: 0.50, inb: 0.80 },
+  { id: "B", name: "Central (Kansas City)", cap: 300, fixed: 250, hand: 0.40, inb: 0.40 },
+  { id: "C", name: "West (Inland Empire)", cap: 200, fixed: 280, hand: 0.50, inb: 1.00 }
+];
+const STORES = [
+  { id: "NY", name: "New York", dem: 120 },
+  { id: "CHI", name: "Chicago", dem: 100 },
+  { id: "DAL", name: "Dallas", dem: 80 },
+  { id: "LA", name: "Los Angeles", dem: 100 }
+];
+const MILES = [ // rows = DCs A, B, C; columns = stores NY, CHI, DAL, LA
+  [170, 680, 1350, 2600],
+  [1200, 510, 550, 1620],
+  [2750, 2000, 1400, 60]
+];
+const SNAP = JSON.stringify({ DCS, STORES, MILES });
+
+const FIELDS = [
+  ["demand", "All store demand (%)", 100, 5],
+  ["radius", "Promise: max DC-to-store miles", 1700, 100],
+  ["fuel", "Fuel / freight multiplier", 1, 0.1],
+  ["rentX", "DC fixed cost multiplier", 1, 0.1],
+  ["stop", "Store delivery: cost per case ($)", 0.30, 0.05],
+  ["rate", "Store delivery: cost per case per mile ($)", 0.003, 0.0005],
+  ["prod", "Production cost per case ($)", 5, 0.5],
+  ["fcap", "Factory capacity (k cases / yr)", 500, 25],
+  ["value", "Product value per case ($)", 20, 5],
+  ["hold", "Holding rate (% per year)", 25, 1],
+  ["ss1", "Safety stock if one DC served all 400k (k cases)", 20, 5],
+  ["penalty", "Lost margin per unserved case ($)", 30, 5]
+];
+const BASE = Object.fromEntries(FIELDS.map(f => [f[0], f[2]]));
+const SCEN = {
+  "Base case": {},
+  "Faster promise (800 mi)": { radius: 800 },
+  "Demand +25%": { demand: 125 },
+  "Rent ×2": { rentX: 2 },
+  "Fuel ×2": { fuel: 2 }
+};
+let P = { ...BASE }, scen = "Base case";
+const mode = DCS.map(() => "auto");
+
+// ---------- cost per case on each path ----------
+const allowed = (j, k) => MILES[j][k] <= P.radius;
+const outCost = (j, k) => (P.stop + P.rate * MILES[j][k]) * P.fuel;
+const inCost = j => DCS[j].inb * P.fuel;
+const pathCost = (j, k) => inCost(j) + DCS[j].hand + outCost(j, k);
+const dem = k => STORES[k].dem * P.demand / 100;
+
+// ---------- min-cost flow (successive shortest paths) ----------
+function Graph(n) { this.n = n; this.g = Array.from({ length: n }, () => []); }
+Graph.prototype.add = function (u, v, cap, cost) {
+  const a = { to: v, cap, cost, flow: 0, rev: this.g[v].length };
+  this.g[u].push(a); this.g[v].push({ to: u, cap: 0, cost: -cost, flow: 0, rev: this.g[u].length - 1 });
+  return a;
+};
+Graph.prototype.run = function (s, t, need) {
+  const n = this.n, h = new Array(n).fill(0); let flow = 0;
+  while (flow < need - 1e-9) {
+    const dist = new Array(n).fill(Infinity), pv = new Array(n).fill(-1), pe = new Array(n).fill(-1), done = new Array(n).fill(false);
+    dist[s] = 0;
+    for (;;) {
+      let u = -1;
+      for (let i = 0; i < n; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
+      if (u < 0) break;
+      done[u] = true;
+      this.g[u].forEach((e, i) => {
+        if (e.cap - e.flow > 1e-9) {
+          const nd = dist[u] + e.cost + h[u] - h[e.to];
+          if (nd < dist[e.to] - 1e-12) { dist[e.to] = nd; pv[e.to] = u; pe[e.to] = i; }
+        }
+      });
+    }
+    if (dist[t] === Infinity) break;
+    for (let i = 0; i < n; i++) if (dist[i] < Infinity) h[i] += dist[i];
+    let f = need - flow;
+    for (let v = t; v !== s; v = pv[v]) { const e = this.g[pv[v]][pe[v]]; f = Math.min(f, e.cap - e.flow); }
+    for (let v = t; v !== s; v = pv[v]) { const e = this.g[pv[v]][pe[v]]; e.flow += f; this.g[v][e.rev].flow -= f; }
+    flow += f;
+  }
+};
+
+// ---------- solve one combination of open DCs ----------
+function solve(openD, bump) {
+  const nD = DCS.length, nS = STORES.length, S = 0, T = 1, F = 2, DI = 3, DO = DI + nD, S0 = DO + nD, BIG = 1e12;
+  const g = new Graph(S0 + nS), extra = (t, i) => bump && bump.t === t && bump.i === i ? bump.add : 0;
+  const fe = g.add(S, F, P.fcap + extra("f", 0), P.prod);
+  const le = STORES.map((s, k) => g.add(S, S0 + k, dem(k), P.penalty));
+  const ie = DCS.map((d, j) => g.add(F, DI + j, openD[j] ? BIG : 0, inCost(j)));
+  const he = DCS.map((d, j) => g.add(DI + j, DO + j, openD[j] ? d.cap + extra("d", j) : 0, d.hand));
+  const oe = DCS.map((d, j) => STORES.map((s, k) => openD[j] && allowed(j, k) ? g.add(DO + j, S0 + k, BIG, outCost(j, k)) : null));
+  STORES.forEach((s, k) => g.add(S0 + k, T, dem(k), 0));
+  const D = STORES.reduce((a, s, k) => a + dem(k), 0);
+  g.run(S, T, D);
+
+  const x = oe.map(row => row.map(e => e ? e.flow : 0));
+  const vol = he.map(e => e.flow), lostK = le.map(e => e.flow), lost = lostK.reduce((a, b) => a + b, 0);
+  const stock = vol.map(v => v > 1e-9 ? P.ss1 * Math.sqrt(v / 400) + v / 104 : 0);
+  const c = {
+    prod: fe.flow * P.prod,
+    inb: ie.reduce((a, e, j) => a + e.flow * inCost(j), 0),
+    hand: he.reduce((a, e, j) => a + e.flow * DCS[j].hand, 0),
+    out: x.reduce((a, row, j) => a + row.reduce((b, f, k) => b + f * outCost(j, k), 0), 0),
+    fix: DCS.reduce((a, d, j) => a + (openD[j] ? d.fixed * P.rentX : 0), 0),
+    inv: stock.reduce((a, s) => a + s * P.value * P.hold / 100, 0),
+    lost: lost * P.penalty
+  };
+  return { openD, x, vol, made: fe.flow, lostK, lost, D, stock, c, total: Object.values(c).reduce((a, b) => a + b, 0) };
+}
+const combos = () => Array.from({ length: (1 << DCS.length) - 1 }, (_, i) => DCS.map((d, j) => !!(((i + 1) >> j) & 1)));
+const fitsMode = openD => DCS.every((d, j) => mode[j] === "auto" || (mode[j] === "open") === openD[j]);
+
+// ---------- formatting ----------
+const K = x => "$" + Math.round(x).toLocaleString() + "K";
+const kc = x => (Math.round(x * 10) / 10).toLocaleString() + "k";
+const pct = x => Math.round(x * 100) + "%";
+const d2 = x => "$" + x.toFixed(2);
+const ids = r => DCS.filter((d, j) => r.openD[j]).map(d => d.id).join(" + ");
+const bar = (v, color) => `<div class="bar"><i style="width:${Math.min(100, v * 100)}%;background:${color}"></i></div>`;
+const num = (attr, v, step, w = 70) => `<input type="number" ${attr} value="${v}" step="${step}" min="0" style="width:${w}px">`;
+
+// ---------- section 2: editable data ----------
+function drawDataInputs() {
+  let h = `<tr><th>DC</th><th>Capacity (k / yr)</th><th>Fixed cost ($K / yr)</th><th>Handling ($ / case)</th><th>Freight in from factory ($ / case)</th></tr>`;
+  DCS.forEach((d, j) => h += `<tr><td><b>${d.id}</b> · ${d.name}</td><td>${num(`data-dc="${j}" data-f="cap"`, d.cap, 10)}</td><td>${num(`data-dc="${j}" data-f="fixed"`, d.fixed, 10)}</td><td>${num(`data-dc="${j}" data-f="hand"`, d.hand, 0.05)}</td><td>${num(`data-dc="${j}" data-f="inb"`, d.inb, 0.05)}</td></tr>`);
+  $("dcData").innerHTML = h;
+  h = `<tr><th>Store</th><th>Demand (k / yr)</th></tr>`;
+  STORES.forEach((s, k) => h += `<tr><td><b>${s.id}</b> · ${s.name}</td><td>${num(`data-store="${k}"`, s.dem, 5)}</td></tr>`);
+  $("storeData").innerHTML = h;
+  h = `<tr><th>DC \\ store</th>` + STORES.map(s => `<th>${s.id}</th>`).join("") + `</tr>`;
+  DCS.forEach((d, j) => h += `<tr><td><b>${d.id}</b> · ${d.name}</td>` + STORES.map((s, k) => `<td id="mi${j}_${k}">${num(`data-mi="${j}_${k}"`, MILES[j][k], 50, 80)}</td>`).join("") + `</tr>`);
+  $("milesTbl").innerHTML = h;
+}
+function drawDataLive() {
+  $("facData").innerHTML = `<tr><th>Factory</th><th>Capacity (k / yr)</th><th>Production ($ / case)</th></tr><tr><td>Memphis</td><td>${kc(P.fcap)}</td><td>${d2(P.prod)}</td></tr>`;
+  DCS.forEach((d, j) => STORES.forEach((s, k) => $(`mi${j}_${k}`).className = allowed(j, k) ? "in" : ""));
+  $("stopLab").textContent = P.stop.toFixed(2); $("rateLab").textContent = P.rate.toFixed(4).replace(/0+$/, "");
+  $("promptMiles").textContent = P.radius.toLocaleString();
+}
+
+// ---------- section 3: the equation, written out ----------
+function drawEquation() {
+  let h = `<tr><th>c_jk ($ / case)</th>` + STORES.map(s => `<th>${s.id}</th>`).join("") + `<th class="l">How it adds up (in + handling + out)</th></tr>`;
+  DCS.forEach((d, j) => {
+    const k0 = STORES.findIndex((s, k) => allowed(j, k));
+    const how = k0 < 0 ? "no store in range" : `to ${STORES[k0].id}: ${inCost(j).toFixed(2)} + ${d.hand.toFixed(2)} + ${outCost(j, k0).toFixed(2)} = ${pathCost(j, k0).toFixed(2)}`;
+    h += `<tr><td><b>${d.id}</b> · ${d.name}</td>` + STORES.map((s, k) => `<td class="${allowed(j, k) ? "in" : ""}">${allowed(j, k) ? d2(pathCost(j, k)) : "too far"}</td>`).join("") +
+         `<td class="l" style="font-family:ui-monospace,Consolas,monospace;font-size:12px">${how}</td></tr>`;
+  });
+  $("pathTbl").innerHTML = h;
+
+  const lanes = [];
+  DCS.forEach((d, j) => STORES.forEach((s, k) => { if (allowed(j, k)) lanes.push(`${pathCost(j, k).toFixed(2)}·x_${d.id},${s.id}`); }));
+  const rows = []; for (let i = 0; i < lanes.length; i += 4) rows.push(lanes.slice(i, i + 4).join(" + "));
+  $("objBox").textContent =
+`Minimize  Total ($K / yr) =
+
+    ${DCS.map(d => `${Math.round(d.fixed * P.rentX)}·y_${d.id}`).join(" + ")}            fixed cost of open DCs
+
+  + ${rows.join("\n  + ")}
+                                                            freight + handling on every allowed lane
+
+  + ${P.prod.toFixed(2)} × (all cases made)                            production
+  + inventory:  Σ_j ${P.value}×${P.hold}% × [ ${P.ss1}·√(volume_j / 400) + volume_j / 104 ]
+  + ${P.penalty} × (cases not served)                                lost sales`;
+
+  const con = [];
+  con.push("Demand: every store gets its cases (or the shortfall counts as lost)");
+  STORES.forEach((s, k) => {
+    const terms = DCS.map((d, j) => allowed(j, k) ? `x_${d.id},${s.id}` : null).filter(Boolean);
+    con.push(`  ${(terms.join(" + ") || "(no DC in range)").padEnd(36)} = ${kc(dem(k))}     ${s.name}`);
+  });
+  con.push("", "DC capacity: a DC ships at most its capacity, and nothing if closed");
+  DCS.forEach((d, j) => {
+    const terms = STORES.map((s, k) => allowed(j, k) ? `x_${d.id},${s.id}` : null).filter(Boolean);
+    con.push(`  ${(terms.join(" + ") || "(no store in range)").padEnd(36)} ≤ ${d.cap} · y_${d.id}     ${d.name}`);
+  });
+  con.push("", "Factory capacity:", `  all cases shipped ≤ ${P.fcap}`);
+  const far = []; DCS.forEach((d, j) => STORES.forEach((s, k) => { if (!allowed(j, k)) far.push(`x_${d.id},${s.id} = 0 (${MILES[j][k].toLocaleString()} mi)`); }));
+  con.push("", `Promise: lanes over ${P.radius.toLocaleString()} miles are not allowed`, far.length ? "  " + far.join(",  ") : "  (every lane is within the promise)");
+  con.push("", "And:  y_j ∈ {0, 1},  x_jk ≥ 0");
+  $("conBox").textContent = con.join("\n");
+}
+
+// ---------- diagram ----------
+function drawDiagram(r) {
+  const fx = 70, fy = 190, dx = 400, sx = 790;
+  const dy = j => 70 + j * 120, sy = k => 40 + k * 100;
+  const maxF = Math.max(1, ...r.vol, ...r.x.flat());
+  let s = "";
+  DCS.forEach((d, j) => { if (r.vol[j] > 1e-6) s += `<line x1="${fx}" y1="${fy}" x2="${dx - 70}" y2="${dy(j)}" stroke="var(--s4)" stroke-width="${1.5 + 8 * r.vol[j] / maxF}" opacity="0.8" stroke-linecap="round"/>` +
+    `<text x="${(fx + dx - 70) / 2}" y="${(fy + dy(j)) / 2 - 8}" font-size="12" text-anchor="middle" fill="var(--text-secondary)">${kc(r.vol[j])} · ${d2(inCost(j))}</text>`; });
+  DCS.forEach((d, j) => STORES.forEach((st, k) => {
+    if (!allowed(j, k) || !r.openD[j]) return;
+    const f = r.x[j][k], x1 = dx + 70, y1 = dy(j), x2 = sx - 60, y2 = sy(k);
+    if (f > 1e-6) s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--accent)" stroke-width="${1.5 + 8 * f / maxF}" opacity="0.75" stroke-linecap="round"/>` +
+      `<text x="${x1 + (x2 - x1) * 0.62}" y="${y1 + (y2 - y1) * 0.62 - 6}" font-size="12" text-anchor="middle" fill="var(--text-primary)">${kc(f)} · ${d2(outCost(j, k))}</text>`;
+    else s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="4 4" opacity="0.6"/>`;
+  }));
+  s += `<rect x="${fx - 55}" y="${fy - 30}" width="110" height="60" rx="10" fill="var(--s4)"/><text x="${fx}" y="${fy - 6}" text-anchor="middle" font-size="13" font-weight="650" fill="#fff">Factory</text><text x="${fx}" y="${fy + 14}" text-anchor="middle" font-size="12" fill="#fff">${kc(r.made)} / ${kc(P.fcap)}</text>`;
+  DCS.forEach((d, j) => { const on = r.openD[j], full = on && r.vol[j] >= d.cap - 1e-6;
+    s += `<rect x="${dx - 70}" y="${dy(j) - 30}" width="140" height="60" rx="10" fill="${on ? "var(--accent)" : "var(--surface-2)"}" stroke="${on ? "none" : "var(--text-muted)"}" ${on ? "" : 'stroke-dasharray="4 3"'}/>` +
+      `<text x="${dx}" y="${dy(j) - 7}" text-anchor="middle" font-size="13" font-weight="650" fill="${on ? "#fff" : "var(--text-muted)"}">DC ${d.id} · ${d.name.split(" (")[0]}</text>` +
+      `<text x="${dx}" y="${dy(j) + 13}" text-anchor="middle" font-size="12" fill="${on ? "#fff" : "var(--text-muted)"}">${on ? kc(r.vol[j]) + " / " + kc(d.cap) + (full ? " · full" : "") : "closed"}</text>`; });
+  STORES.forEach((st, k) => { const short = r.lostK[k] > 1e-6;
+    s += `<rect x="${sx - 60}" y="${sy(k) - 26}" width="120" height="52" rx="10" fill="${short ? "var(--warn-bg)" : "var(--good-bg)"}" stroke="${short ? "var(--warn)" : "var(--s3)"}"/>` +
+      `<text x="${sx}" y="${sy(k) - 4}" text-anchor="middle" font-size="13" font-weight="650" fill="var(--text-primary)">${st.name}</text>` +
+      `<text x="${sx}" y="${sy(k) + 15}" text-anchor="middle" font-size="12" fill="${short ? "var(--warn)" : "var(--text-secondary)"}">${kc(dem(k))}${short ? " · " + kc(r.lostK[k]) + " lost" : ""}</text>`; });
+  $("diagram").innerHTML = s;
+}
+
+// ---------- everything that depends on the answer ----------
+function drawAll() {
+  document.querySelectorAll("#scen .chip").forEach(c => c.classList.toggle("on", c.dataset.name === scen));
+  drawDataLive(); drawEquation();
+  const all = combos().map(o => solve(o));
+  const ok = all.filter(r => fitsMode(r.openD));
+  if (!ok.length) { $("verdict").className = "verdict warn"; $("verdict").textContent = "No combination fits your open/closed choices. Set a DC back to Auto."; return; }
+  const best = ok.reduce((a, b) => b.total < a.total ? b : a);
+  drawDiagram(best);
+
+  // combinations
+  let h = `<tr><th class="l">Open DCs</th><th>N</th><th>Fixed</th><th>Freight + handling</th><th>Production</th><th>Inventory</th><th>Lost sales</th><th>Total ($K / yr)</th><th>vs best</th><th class="l">Note</th></tr>`;
+  all.slice().sort((a, b) => a.total - b.total).forEach(r => {
+    const n = r.openD.filter(Boolean).length, fh = r.c.inb + r.c.hand + r.c.out, diff = r.total - best.total;
+    const full = DCS.filter((d, j) => r.openD[j] && r.vol[j] >= d.cap - 1e-6).map(d => d.id);
+    const notes = [];
+    if (r.lost > 1e-6) notes.push(kc(r.lost) + " cases can't be served");
+    if (full.length) notes.push("DC " + full.join(", ") + " full");
+    if (!fitsMode(r.openD)) notes.push("ruled out by your Mode choice");
+    h += `<tr class="${r === best ? "cur" : !fitsMode(r.openD) ? "off" : ""}"><td class="l">${ids(r)}</td><td>${n}</td><td>${K(r.c.fix)}</td><td>${K(fh)}</td><td>${K(r.c.prod)}</td><td>${K(r.c.inv)}</td><td>${r.c.lost > 0.5 ? K(r.c.lost) : "—"}</td><td><b>${K(r.total)}</b></td><td class="${diff > 0.5 ? "pos" : ""}">${r === best ? "best" : "+" + K(diff)}</td><td class="l">${notes.join("; ") || "—"}</td></tr>`;
+  });
+  $("comboTbl").innerHTML = h;
+
+  // tiles + verdict
+  const served = best.D - best.lost;
+  $("tiles").innerHTML = [
+    ["Total cost", K(best.total), "per year"],
+    ["Open DCs", ids(best), best.openD.filter(Boolean).length + " of 3"],
+    ["Cost per case", d2(best.total / Math.max(served, 1e-9)), "delivered to the store"],
+    ["Demand served", pct(served / best.D), best.lost > 1e-6 ? kc(best.lost) + " cases lost" : "all 4 stores in promise"]
+  ].map(([l, v, d]) => `<div class="tile"><div class="lab">${l}</div><div class="val">${v}</div><div class="delta">${d}</div></div>`).join("");
+  const full = [...(best.made >= P.fcap - 1e-6 ? ["factory"] : []), ...DCS.filter((d, j) => best.openD[j] && best.vol[j] >= d.cap - 1e-6).map(d => "DC " + d.id)];
+  const second = ok.filter(r => r !== best).reduce((a, b) => !a || b.total < a.total ? b : a, null);
+  let msg = `<b>Open DC ${ids(best)}</b> for ${K(best.total)} a year. `;
+  if (second) msg += `The runner-up (${ids(second)}) costs ${K(second.total - best.total)} more. `;
+  msg += full.length ? `Full: <b>${full.join(", ")}</b>.` : "No building is full.";
+  if (best.lost > 1e-6) msg += ` <b>${kc(best.lost)} cases can't be served within the promise.</b>`;
+  $("verdict").className = "verdict " + (best.lost > 1e-6 ? "warn" : "good");
+  $("verdict").innerHTML = msg;
+
+  // cost breakdown
+  const LINES = [["prod", "Production"], ["fix", "DC fixed cost"], ["out", "Freight: DC → store"], ["inb", "Freight: factory → DC"], ["hand", "DC handling"], ["inv", "Inventory holding"], ["lost", "Lost sales"]];
+  h = `<tr><th>Cost</th><th class="l">Weight</th><th>$K / yr</th><th>$ / case</th><th class="l">Share</th></tr>`;
+  LINES.forEach(([k, n]) => { if (best.c[k] < 0.5) return; const sh = best.c[k] / best.total;
+    h += `<tr><td>${n}</td><td class="l">${sh >= 0.1 ? '<span class="tag maj">Major</span>' : '<span class="tag min">Minor</span>'}</td><td>${K(best.c[k])}</td><td>${d2(best.c[k] / Math.max(served, 1e-9))}</td><td class="l">${bar(sh, sh >= 0.1 ? "var(--accent)" : "var(--text-muted)")} ${pct(sh)}</td></tr>`; });
+  h += `<tr class="cur"><td>Total</td><td></td><td>${K(best.total)}</td><td>${d2(best.total / Math.max(served, 1e-9))}</td><td class="l">100%</td></tr>`;
+  $("costTbl").innerHTML = h;
+
+  // buildings
+  const shadow = (t, i) => best.total - solve(best.openD, { t, i, add: 10 }).total;
+  h = `<tr><th>Building</th><th class="l">Mode</th><th>Cases (k / yr)</th><th>Capacity (k / yr)</th><th class="l">How full</th><th>Value of +10k cases</th></tr>`;
+  DCS.forEach((d, j) => {
+    const on = best.openD[j], u = best.vol[j] / d.cap, sp = on ? shadow("d", j) : 0;
+    const sel = `<select data-mode="${j}">${["auto", "open", "closed"].map(o => `<option value="${o}" ${mode[j] === o ? "selected" : ""}>${o[0].toUpperCase() + o.slice(1)}</option>`).join("")}</select>`;
+    h += `<tr class="${on ? "" : "off"}"><td>DC ${d.id} · ${d.name}</td><td class="l">${sel}</td><td>${on ? kc(best.vol[j]) : "closed"}</td><td>${kc(d.cap)}</td><td class="l">${on ? bar(u, u > 0.995 ? "var(--warn)" : "var(--accent)") + " " + pct(u) + (u > 0.995 ? ' <span class="tag bind">full</span>' : "") : ""}</td><td>${sp > 0.5 ? K(sp) + " / yr" : "—"}</td></tr>`;
+  });
+  const fu = best.made / P.fcap, fsp = shadow("f", 0);
+  h += `<tr><td>Factory (Memphis)</td><td class="l">—</td><td>${kc(best.made)}</td><td>${kc(P.fcap)}</td><td class="l">${bar(fu, fu > 0.995 ? "var(--warn)" : "var(--s4)")} ${pct(fu)}${fu > 0.995 ? ' <span class="tag bind">full</span>' : ""}</td><td>${fsp > 0.5 ? K(fsp) + " / yr" : "—"}</td></tr>`;
+  $("dcTbl").innerHTML = h;
+
+  // stores
+  h = `<tr><th>Store</th><th>Demand (k / yr)</th><th class="l">Served by</th><th>Cost per case (c_jk)</th></tr>`;
+  STORES.forEach((st, k) => {
+    const src = DCS.map((d, j) => ({ j, f: best.x[j][k] })).filter(o => o.f > 1e-6).sort((a, b) => b.f - a.f);
+    const by = src.map(o => `DC ${DCS[o.j].id} (${kc(o.f)})`).join(" + ");
+    h += `<tr><td>${st.name}</td><td>${kc(dem(k))}</td><td class="l">${by || "—"}${best.lostK[k] > 1e-6 ? ` <span class="tag bind">${kc(best.lostK[k])} lost</span>` : ""}</td><td>${src.map(o => d2(pathCost(o.j, k))).join(" / ") || "—"}</td></tr>`;
+  });
+  $("storeTbl").innerHTML = h;
+
+  $("sayLine").innerHTML = `Line to say: <i>"Open DC ${ids(best)}. Total cost is ${K(best.total)} a year, about ${d2(best.total / Math.max(served, 1e-9))} per case.${second ? " The next-best network, " + ids(second) + ", costs " + K(second.total - best.total) + " more a year." : ""}${full.length ? " The " + full[0] + " is full, so that's where extra capacity is worth the most." : ""}"</i>`;
+}
+
+// ---------- controls ----------
+let timer = null;
+const schedule = () => { clearTimeout(timer); timer = setTimeout(drawAll, 60); };
+Object.keys(SCEN).forEach(name => {
+  const b = document.createElement("button");
+  b.className = "chip"; b.textContent = name; b.dataset.name = name;
+  b.onclick = () => { scen = name; P = { ...BASE, ...SCEN[name] }; syncInputs(); schedule(); };
+  $("scen").appendChild(b);
+});
+FIELDS.forEach(([k, lab, , step]) => {
+  const l = document.createElement("label");
+  l.innerHTML = `${lab}<input type="number" step="${step}" id="f_${k}">`;
+  $("inputs").appendChild(l);
+  l.querySelector("input").oninput = e => { const v = parseFloat(e.target.value); if (!isNaN(v)) { P[k] = v; scen = ""; schedule(); } };
+});
+function syncInputs() { FIELDS.forEach(([k]) => $("f_" + k).value = P[k]); }
+const rb = document.createElement("button");
+rb.className = "chip"; rb.textContent = "Reset data and DC modes";
+rb.onclick = () => { const s = JSON.parse(SNAP); DCS.forEach((d, j) => Object.assign(d, s.DCS[j])); STORES.forEach((st, k) => Object.assign(st, s.STORES[k]));
+  s.MILES.forEach((row, j) => row.forEach((v, k) => MILES[j][k] = v)); mode.fill("auto"); drawDataInputs(); schedule(); };
+$("resetBox").appendChild(rb);
+document.addEventListener("input", e => {
+  const t = e.target, v = parseFloat(t.value);
+  if (isNaN(v) || v < 0) return;
+  if (t.dataset.dc !== undefined) DCS[+t.dataset.dc][t.dataset.f] = v;
+  else if (t.dataset.store !== undefined) STORES[+t.dataset.store].dem = v;
+  else if (t.dataset.mi !== undefined) { const [j, k] = t.dataset.mi.split("_").map(Number); MILES[j][k] = v; }
+  else return;
+  schedule();
+});
+$("dcTbl").onchange = e => { if (e.target.dataset.mode !== undefined) { mode[+e.target.dataset.mode] = e.target.value; schedule(); } };
+
+const h0 = decodeURIComponent(location.hash.slice(1));
+if (SCEN[h0]) { scen = h0; P = { ...BASE, ...SCEN[h0] }; }
+drawDataInputs(); syncInputs(); drawAll();
+</script>
+</body>
+</html>

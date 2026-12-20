@@ -80,6 +80,8 @@
   .tag { font-size: 11px; padding: 2px 7px; border-radius: 999px; margin-left: 6px; font-weight: 600; white-space: nowrap; }
   .tag.c { background: var(--good-bg); color: var(--good); }
   .tag.s { background: var(--warn-bg); color: var(--warn); }
+  .tag.maj { background: var(--accent); color: #fff; margin-left: 0; }
+  .tag.min { background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border); margin-left: 0; }
   .scroll { overflow-x: auto; }
   .txt td, .txt th { text-align: left; vertical-align: top; }
   .up { color: var(--s2); font-weight: 700; } .down { color: var(--s1); font-weight: 700; }
@@ -102,6 +104,13 @@
   .nstar { margin-top: 16px; padding: 14px 16px; border-radius: 12px; background: var(--surface-2); border-left: 4px solid var(--accent); }
   .nstar .big { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .shape { font-weight: 700; white-space: nowrap; }
+  tr.grp td { background: var(--surface-2); font-size: 12px; font-weight: 650; text-transform: uppercase;
+    letter-spacing: 0.04em; color: var(--text-secondary); padding-top: 10px; }
+  tr.grp td .sw { margin-right: 6px; }
+  .refresh { position: fixed; top: 14px; right: 14px; z-index: 10; border: 1px solid var(--border);
+    background: var(--surface-1); color: var(--text-primary); border-radius: 999px; padding: 8px 16px;
+    font: inherit; font-size: 14px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.10); }
+  .refresh:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
 
   .deriv { border-top: 1px solid var(--border); padding: 16px 0; }
   .deriv:first-of-type { border-top: none; }
@@ -114,11 +123,22 @@
   table.mult td, table.mult th { font-size: 13px; padding: 7px 8px; }
   td.pos { color: var(--s2); } td.neg { color: var(--s1); }
   tr.stop td { box-shadow: inset 0 2px 0 var(--good); }
+  .nav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 18px; padding-right: 120px; }
+  .nav .lab { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-right: 4px; }
+  .nav a { text-decoration: none; color: var(--text-primary); border: 1px solid var(--border); background: var(--surface-1);
+    border-radius: 999px; padding: 6px 14px; font-size: 13px; }
+  .nav a:hover { border-color: var(--accent); }
+  .nav a.on { background: var(--accent); color: #fff; border-color: var(--accent); pointer-events: none; }
+  .next { display: block; text-decoration: none; color: inherit; border-left: 4px solid var(--accent); }
+  .next:hover { box-shadow: 0 4px 14px rgba(0,0,0,.08); }
+  .next .t { font-size: 18px; font-weight: 650; margin: 2px 0; }
 </style>
 </head>
 <body>
 <div class="viz-root">
+<button class="refresh" onclick="location.reload()" title="Reload the page (F5)">↻ Refresh</button>
 <div class="wrap">
+  <nav class="nav" aria-label="Supply chain case studies"><span class="lab">Supply chain case studies</span><a href="node-count-case-study.html" class="on" aria-current="page">1 · How many DCs?</a><a href="network-design-case-study.html">2 · Factory → DCs → stores</a></nav>
 
   <h1>How many DCs? A node count case study</h1>
   <p class="sub">Move <b>N</b> (the number of distribution centers) and watch every cost, service level, and the final answer change.</p>
@@ -143,6 +163,8 @@
     <details>
       <summary>Edit assumptions</summary>
       <div class="inputs" id="inputs"></div>
+      <h3 style="margin-top:16px">Extra costs and case settings (used in section 5)</h3>
+      <div class="inputs" id="inputs2"></div>
     </details>
 
     <div class="tiles" id="tiles"></div>
@@ -190,18 +212,24 @@
     <div class="scroll">
     <table class="txt">
       <tr><th>Cost or metric</th><th>Scales with N</th><th>Why</th></tr>
+      <tr class="grp"><td colspan="3"><span class="sw" style="background:var(--s3)"></span> √N: rises slowly (inventory)</td></tr>
       <tr><td><b>Safety stock</b></td><td class="shape">∝ √N</td><td>Square-root law: demand variability stops pooling in one place. If regional demand is correlated (ρ → 1), the increase shrinks toward 1×, so the real range is 1 to √N.</td></tr>
       <tr><td><b>Cycle stock</b></td><td class="shape">∝ √N (EOQ)</td><td>Each DC orders smaller batches: EOQ ∝ √(D/N), so the total N·Q/2 ∝ √N. If the replenishment schedule is fixed, it stays flat.</td></tr>
+      <tr><td><b>Obsolescence / expiry</b></td><td class="shape">∝ √N</td><td>Follows total inventory.</td></tr>
+      <tr class="grp"><td colspan="3"><span class="sw" style="background:var(--s1)"></span> 1/√N: falls with diminishing returns (distance)</td></tr>
       <tr><td><b>Avg. distance to customer</b></td><td class="shape">∝ 1/√N</td><td>Each DC covers area A/N, so its service radius is ∝ √(A/N).</td></tr>
       <tr><td><b>Outbound transport</b></td><td class="shape">a + b/√N</td><td>Distance falls as 1/√N, but stop and handling costs stay fixed. Real data is often fit as N<sup>−0.5 to −0.7</sup>. This model uses N<sup>−0.6</sup>.</td></tr>
-      <tr><td><b>Inbound transport</b></td><td class="shape">a + bN (steps)</td><td>More lanes and less consolidation. It jumps when shipments drop from full truckloads to partial loads.</td></tr>
-      <tr><td><b>Fixed facility cost</b></td><td class="shape">∝ N or N<sup>1−β</sup></td><td>Each site adds overhead. With economies of scale, site cost ∝ size<sup>β</sup>, so the total ∝ N·(D/N)<sup>β</sup> = D<sup>β</sup>N<sup>1−β</sup> (β ≈ 0.2–0.4).</td></tr>
-      <tr><td><b>Variable handling</b></td><td class="shape">≈ constant</td><td>Driven by total volume. It rises slightly when sites get too small to automate.</td></tr>
-      <tr><td><b>Service coverage</b></td><td class="shape">1 − e<sup>−kN</sup></td><td>Saturating exponential: big gains from 1 to 3 DCs, almost none after 5.</td></tr>
       <tr><td><b>Transit time</b></td><td class="shape">t₀ + c/√N</td><td>Follows distance, plus fixed processing and dock time.</td></tr>
+      <tr class="grp"><td colspan="3"><span class="sw" style="background:var(--s4)"></span> N: rises linearly (per-site costs)</td></tr>
+      <tr><td><b>Fixed facility cost</b></td><td class="shape">∝ N or N<sup>1−β</sup></td><td>Each site adds overhead. With economies of scale, site cost ∝ size<sup>β</sup>, so the total ∝ N·(D/N)<sup>β</sup> = D<sup>β</sup>N<sup>1−β</sup> (β ≈ 0.2–0.4).</td></tr>
+      <tr><td><b>Inbound transport</b></td><td class="shape">a + bN (steps)</td><td>More lanes and less consolidation. It jumps when shipments drop from full truckloads to partial loads.</td></tr>
+      <tr class="grp"><td colspan="3"><span class="sw" style="background:var(--good)"></span> 1 − e<sup>−kN</sup>: rises fast, then flattens (service)</td></tr>
+      <tr><td><b>Service coverage</b></td><td class="shape">1 − e<sup>−kN</sup></td><td>Saturating exponential: big gains from 1 to 3 DCs, almost none after 5.</td></tr>
+      <tr class="grp"><td colspan="3"><span class="sw" style="background:var(--s2)"></span> N² and p<sup>N</sup>: risk and complexity</td></tr>
       <tr><td><b>DC-to-DC transfer lanes / complexity</b></td><td class="shape">∝ N²</td><td>There are N(N−1)/2 possible pairs, so systems, planning and rebalancing grow faster than N.</td></tr>
       <tr><td><b>Total-outage risk</b></td><td class="shape">∝ p<sup>N</sup></td><td>Every site must fail at once, so the risk decays exponentially. The impact of losing one site is ∝ 1/N.</td></tr>
-      <tr><td><b>Obsolescence / expiry</b></td><td class="shape">∝ √N</td><td>Follows total inventory.</td></tr>
+      <tr class="grp"><td colspan="3"><span class="sw" style="background:var(--text-muted)"></span> Constant: doesn't depend on N</td></tr>
+      <tr><td><b>Variable handling</b></td><td class="shape">≈ constant</td><td>Driven by total volume. It rises slightly when sites get too small to automate.</td></tr>
     </table>
     </div>
 
@@ -209,19 +237,20 @@
     <div class="mini" id="mini"></div>
 
     <h3 style="margin-top:18px">Putting it together</h3>
-<div class="formula">TC(N) = a/√N        outbound (falls)
+<div class="formula">TC(N) = a·N^(−α)     outbound (falls; α ≈ 0.5–0.7, this model uses 0.6)
       + c·√N        inventory (rises slowly)
       + b·N         fixed + inbound (rises linearly)
       + d           handling (flat)
 
 Ignore inventory and set dTC/dN = 0:
-  −(a/2)·N^(−3/2) + b = 0   →   N* = (a / 2b)^(2/3)</div>
+  −α·a·N^(−α−1) + b = 0   →   N* = (α·a / b)^(1/(1+α))
+  Textbook case α = ½     →   N* = (a / 2b)^(2/3)</div>
     <div class="nstar" id="nstar"></div>
     <h3 style="margin-top:16px">Rules of thumb that come out of the shapes</h3>
     <ul>
       <li><b>Transport gets more expensive (a↑):</b> more nodes.</li>
       <li><b>Fixed cost or product value goes up (b↑, c↑):</b> fewer nodes.</li>
-      <li><b>N* grows only with the ⅔ power:</b> doubling transport cost raises N* by about 2<sup>⅔</sup> ≈ 1.6×, not 2×.</li>
+      <li><b>N* grows only with the 1/(1+α) power (≈ 0.6):</b> doubling transport cost raises N* by about 2<sup>0.625</sup> ≈ 1.5×, not 2×.</li>
       <li><b>Service flattens fast:</b> after about 4–5 DCs you pay a lot for very little extra coverage.</li>
       <li><b>Inventory rises as √N:</b> going from 1 to 4 DCs doubles safety stock. Going from 4 to 16 doubles it again.</li>
     </ul>
@@ -316,14 +345,15 @@ Capacity lost if one DC fails = 1/N                  1 → 100%,  4 → 25%</div
 
     <div class="deriv">
       <h3>⑨ Optimal N*, derived</h3>
-<div class="steps">TC(N)  = a · N^(−½)  +  b · N              (outbound + fixed/inbound)
-dTC/dN = −(a/2) · N^(−3/2) + b = 0
-       →  N^(3/2) = a / (2b)
-       →  N* = (a / 2b)^(2/3)
-Base case: a = 18, b = 2 + 0.5 = 2.5
-       →  N* = (18 / 5)^(2/3) = 3.6^0.667 ≈ 2.35
-Add inventory c·√N:  −(a/2)N^(−3/2) + (c/2)N^(−½) + b = 0  → solve numerically → N* falls to ≈ 2</div>
-      <div class="ex">Sensitivity: N* ∝ a^(2/3). If transport doubles, N* goes to 2.35 × 2^(2/3) = 2.35 × 1.59 ≈ <b>3.7</b>. If fixed cost doubles (b ≈ 4.5), N* ≈ (18/9)^(2/3) ≈ <b>1.6</b>.</div>
+<div class="steps">TC(N)  = a · N^(−α)  +  b · N              (outbound + fixed/inbound)
+dTC/dN = −α·a · N^(−α−1) + b = 0
+       →  N^(1+α) = α·a / b
+       →  N* = (α·a / b)^(1/(1+α))
+Textbook case α = ½:  N* = (a / 2b)^(2/3)
+Base case: α = 0.6, a = 18, b = 2 + 0.5 = 2.5
+       →  N* = (0.6 × 18 / 2.5)^(1/1.6) = 4.32^0.625 ≈ 2.5
+Add inventory c·√N:  −α·a·N^(−α−1) + (c/2)·N^(−½) + b = 0  → solve numerically → N* ≈ 1.9, so N = 2</div>
+      <div class="ex">Sensitivity: N* ∝ a^0.625. If transport doubles, N* goes to 2.5 × 2^0.625 = 2.5 × 1.54 ≈ <b>3.9</b>. If fixed cost doubles (b ≈ 4.5), N* ≈ (0.6 × 18 / 4.5)^0.625 = 2.4^0.625 ≈ <b>1.7</b>. Section 5 extends this to every cost.</div>
     </div>
 
     <h3 style="margin-top:8px">Multiplier table: each shape vs N = 1</h3>
@@ -339,9 +369,42 @@ Add inventory c·√N:  −(a/2)N^(−3/2) + (c/2)N^(−½) + b = 0  → solve n
     <div class="scroll"><table class="mult" id="margTbl"></table></div>
   </div>
 
+  <!-- ============ GENERAL EQUATION + CASES ============ -->
+  <div class="card">
+    <h2>5. The general equation (every cost) and decision cases</h2>
+    <p class="muted" style="margin-top:-4px">One equation adds up every cost from section 3. The <b>case</b> you're in (lowest cost, a delivery promise, profit, budget, resilience) decides which N you pick from it.</p>
+
+    <h3>In plain English</h3>
+<div class="formula">Total yearly cost(N) =  trucking to customers        MAJOR   falls as N grows (shorter trips)
+                     + trucking into the DCs        MAJOR   rises a little (more, smaller lanes)
+                     + safety stock                 MAJOR   rises as √N (less pooling)
+                     + running the buildings        MAJOR   rises with N (rent, staff, systems)
+                     + cycle stock                  minor   rises as √N (smaller orders, more sites)
+                     + handling each case           minor   flat (same cases, any N)
+                     + coordinating the network     minor   rises fast, N(N−1)/2 lanes
+                     + expected disruption loss     minor   falls fast, p^N
+                     + one-time opening cost / yr   minor   rises with N (spread over a few years)
+
+Then pick N using the rule for your case (table below).</div>
+    <p class="muted" style="margin-top:8px"><span class="tag maj">Major</span> = a big share of total cost <b>and</b> it changes with N, so it decides the answer. Start every interview with these four.
+    <span class="tag min">Minor</span> = small, or the same for every N. Mention it to show you thought of it, then park it. Handling is a big dollar line but flat, so it never changes N.</p>
+
+    <h3 style="margin-top:16px">The same equation with symbols, priced live</h3>
+    <p class="muted">The <b>At N = 1</b> and <b>At your N</b> columns update with the slider and assumptions in section 1. Extra costs are $0 by default. Turn them on in <i>Edit assumptions</i>, or click the <b>All costs on</b> scenario.</p>
+    <div class="scroll"><table class="mult" id="termsTbl"></table></div>
+
+    <h3 style="margin-top:20px">Why there's no single formula for N*</h3>
+    <div class="words" style="color:var(--text-secondary);font-size:14px">Set the slope of total cost to zero and you get a mix of N<sup>−1.6</sup>, N<sup>−½</sup>, constants, N and p<sup>N</sup> terms, which algebra can't untangle. You don't need it to: N is a small whole number, so <b>price every N from 1 to 8, drop the ones that break your case's rule, and take the best one left</b>. Use the two-term shortcut (derivation ⑨) to explain <i>why</i> N moves.</div>
+
+    <h3 style="margin-top:20px">Decision cases: same costs, different question</h3>
+    <p class="muted">Each case uses the costs above but applies a different rule. Answers update live. The case settings (next-day target, budget, max share per DC, margin per coverage point) are in <i>Edit assumptions</i>.</p>
+    <div class="scroll"><table class="txt" id="casesTbl"></table></div>
+    <p class="muted" style="margin-top:10px"><b>To add a case:</b> add an entry to <code>CASES</code> in the script, with a name, the question, the rule, and a <code>pick</code> function that chooses a row from N = 1…8. It appears here automatically.</p>
+  </div>
+
   <!-- ============ WHAT'S NEEDED ============ -->
   <div class="card">
-    <h2>5. What you need (data and inputs)</h2>
+    <h2>6. What you need (data and inputs)</h2>
     <div class="grid2">
       <div>
         <h3>Demand</h3>
@@ -386,7 +449,7 @@ Add inventory c·√N:  −(a/2)N^(−3/2) + (c/2)N^(−½) + b = 0  → solve n
 
   <!-- ============ HOW TO SOLVE ============ -->
   <div class="card">
-    <h2>6. How to walk through it in the interview</h2>
+    <h2>7. How to walk through it in the interview</h2>
     <ol>
       <li><b>Clarify:</b> the objective (cost, service or both), the service target, where demand and supply are, and the constraints.</li>
       <li><b>Lay out the framework:</b> total landed cost = outbound + inbound + inventory + fixed, subject to the service target.</li>
@@ -402,7 +465,7 @@ Add inventory c·√N:  −(a/2)N^(−3/2) + (c/2)N^(−½) + b = 0  → solve n
 
   <!-- ============ FOLLOW-UPS ============ -->
   <div class="card">
-    <h2>7. Likely follow-up questions</h2>
+    <h2>8. Likely follow-up questions</h2>
     <div class="qa"><div class="q">What if demand grows 30%?</div><div class="a">Outbound cost scales with volume but fixed cost doesn't, so the optimal N moves up. Try the "Demand +30%" button.</div></div>
     <div class="qa"><div class="q">What if fuel prices double?</div><div class="a">Transport becomes a bigger share of total cost, so more nodes pay off.</div></div>
     <div class="qa"><div class="q">What if it's a high-value product, like electronics?</div><div class="a">Inventory carrying cost dominates, so centralize. Fewer nodes, possibly with faster outbound shipping (air or expedited).</div></div>
@@ -414,16 +477,28 @@ Add inventory c·√N:  −(a/2)N^(−3/2) + (c/2)N^(−½) + b = 0  → solve n
 
   <!-- ============ FORMULAS ============ -->
   <div class="card">
-    <h2>8. Formulas used in this model</h2>
+    <h2>9. Formulas used in this model</h2>
 <div class="formula">D  = demand multiplier (cases / 10M)      f = fuel multiplier
 Outbound(N)  = O₁ × D × f × N^(-0.6)
 Inbound(N)   = (I₁ + ΔI × (N − 1)) × D × f
 Inventory(N) = SS₁ × (value / $40) × √D × √N × holding%
 Fixed(N)     = F × N
-Total(N)     = Outbound + Inbound + Inventory + Fixed
-Coverage(N)  = share of US demand within 2-day ground (lookup)</div>
+Other(N)     = Cycle₁ × (value / $40) × √D × √N × holding%      cycle stock
+             + Handling × D                                     handling
+             + lane cost × N(N − 1)/2                           complexity
+             + Loss if all down × p^N                           disruption risk
+             + one-time per DC × (N − 1) / years                opening cost
+Total(N)     = Outbound + Inbound + Inventory + Fixed + Other
+Coverage(N)  = share of US demand within 2-day ground (lookup)
+Coverage₁(N) = share within 1 day (lookup, illustrative)</div>
     <p class="muted" style="margin-top:10px">These are simplified, illustrative curves for practice. A real study would replace them with lane-level freight rates and an optimization model.</p>
   </div>
+
+  <a class="card next" href="network-design-case-study.html">
+    <div class="muted">Next case study →</div>
+    <div class="t">2 · Factory → DCs → stores</div>
+    <div class="muted">1 factory, 3 DCs, 4 stores: build the design equation step by step</div>
+  </a>
 
 </div>
 </div>
@@ -432,6 +507,7 @@ Coverage(N)  = share of US demand within 2-day ground (lookup)</div>
 const $ = id => document.getElementById(id);
 const NMAX = 8;
 const COVER = [60, 85, 95, 98, 99, 99.5, 99.7, 99.8];
+const COVER1 = [20, 40, 55, 66, 75, 82, 87, 90]; // % of demand within 1 day (illustrative)
 const LOCS = [
   ["Kansas City, MO"],
   ["Inland Empire, CA", "Columbus, OH"],
@@ -453,7 +529,19 @@ const FIELDS = [
   ["in1", "Inbound cost at N=1 ($M/yr)", 3, 0.1],
   ["inStep", "Inbound added per extra DC ($M)", 0.5, 0.1],
   ["ss1", "Safety stock at N=1 ($M)", 20, 1],
-  ["target", "Service target (% within 2 days)", 95, 1]
+  ["target", "Service target (% within 2 days)", 95, 1],
+  // extra costs and case settings (section 5); cost defaults are 0 so the base case above is unchanged
+  ["cyc1", "Cycle stock at N=1 ($M)", 0, 1, "x"],
+  ["hand", "Variable handling ($M/yr, flat)", 0, 0.5, "x"],
+  ["lane", "Complexity cost per DC-to-DC lane ($M/yr)", 0, 0.05, "x"],
+  ["outP", "Chance a DC is knocked out in a year (%)", 5, 1, "x"],
+  ["outL", "Loss if every DC is down at once ($M)", 0, 5, "x"],
+  ["open1", "One-time cost per new DC ($M)", 0, 0.5, "x"],
+  ["years", "Years to spread one-time cost over", 5, 1, "x"],
+  ["uplift", "Margin gained per point of 2-day coverage ($M/yr)", 0, 0.05, "x"],
+  ["target1", "Next-day target (% within 1 day)", 75, 1, "x"],
+  ["budget", "Budget cap ($M/yr, 0 = today's cost)", 0, 1, "x"],
+  ["maxShare", "Max share of volume in one DC (%)", 40, 5, "x"]
 ];
 const BASE = Object.fromEntries(FIELDS.map(f => [f[0], f[2]]));
 const SCEN = {
@@ -462,7 +550,8 @@ const SCEN = {
   "Fuel ×2": { fuel: 2 },
   "High-value product": { value: 120 },
   "Cheap real estate": { fixed: 1 },
-  "Service target 98%": { target: 98 }
+  "Service target 98%": { target: 98 },
+  "All costs on": { cyc1: 10, hand: 5, lane: 0.05, outL: 60, open1: 3, uplift: 0.3 }
 };
 let P = { ...BASE }, N = 3, scen = "Base case";
 
@@ -471,6 +560,7 @@ const SERIES = [
   { key: "inb", name: "Inbound", color: "var(--s2)" },
   { key: "inv", name: "Inventory", color: "var(--s3)" },
   { key: "fix", name: "Fixed", color: "var(--s4)" },
+  { key: "oth", name: "Other", color: "var(--text-muted)" },
   { key: "total", name: "Total", color: "var(--total)", width: 3 }
 ];
 
@@ -480,8 +570,16 @@ function calc(n) {
   const inb = (P.in1 + P.inStep * (n - 1)) * D * P.fuel;
   const inv = P.ss1 * (P.value / 40) * Math.sqrt(D) * Math.sqrt(n) * (P.hold / 100);
   const fix = P.fixed * n;
+  // "Other" = the extra terms of the general equation (section 5)
+  const cyc = P.cyc1 * (P.value / 40) * Math.sqrt(D) * Math.sqrt(n) * (P.hold / 100);
+  const hand = P.hand * D;
+  const cplx = P.lane * n * (n - 1) / 2;
+  const risk = P.outL * Math.pow(P.outP / 100, n);
+  const once = P.open1 * (n - 1) / Math.max(P.years, 1);
+  const oth = cyc + hand + cplx + risk + once;
   const dist = 900 * Math.pow(n, -0.6);
-  return { n, out, inb, inv, fix, total: out + inb + inv + fix, cover: COVER[n - 1], dist };
+  return { n, out, inb, inv, fix, cyc, hand, cplx, risk, once, oth, total: out + inb + inv + fix + oth,
+           cover: COVER[n - 1], cover1: COVER1[n - 1], dist };
 }
 const all = () => Array.from({ length: NMAX }, (_, i) => calc(i + 1));
 const m = x => "$" + x.toFixed(1) + "M";
@@ -491,106 +589,13 @@ Object.keys(SCEN).forEach(name => {
   const b = document.createElement("button");
   b.className = "chip" + (name === scen ? " on" : ""); b.textContent = name;
   b.onclick = () => { scen = name; P = { ...BASE, ...SCEN[name] }; 
-// ---------- scaling-law small multiples ----------
-const SHAPES = [
-  { t: "Safety & cycle stock", f: "∝ √N", fn: n => Math.sqrt(n), c: "var(--s3)", note: "4 DCs = 2× inventory" },
-  { t: "Avg. distance / transit", f: "∝ 1/√N", fn: n => 1 / Math.sqrt(n), c: "var(--s1)", note: "4 DCs = half the distance" },
-  { t: "Outbound transport", f: "a + b/√N", fn: n => 0.25 + 0.75 / Math.sqrt(n), c: "var(--s1)", note: "flattens toward the fixed stop cost" },
-  { t: "Inbound transport", f: "a + bN (steps)", fn: n => 1 + 0.17 * (n - 1) + (n >= 4 ? 0.25 : 0) + (n >= 7 ? 0.25 : 0), c: "var(--s2)", note: "jumps when trucks stop filling" },
-  { t: "Fixed facility cost", f: "∝ N vs N^(1−β)", fn: n => n, fn2: n => Math.pow(n, 0.7), c: "var(--s4)", note: "solid = linear · dashed = with scale economies (β = 0.3)" },
-  { t: "Service coverage", f: "1 − e^(−kN)", fn: n => 1 - Math.exp(-0.95 * n), c: "var(--good)", note: "big gains early, then flat", abs: true },
-  { t: "Transfer lanes / complexity", f: "∝ N²", fn: n => n * (n - 1) / 2, c: "var(--s2)", note: "8 DCs = 28 possible lanes", abs: true },
-  { t: "Total-outage risk", f: "∝ p^N", fn: n => Math.pow(0.1, n), c: "var(--s1)", note: "p = 10% per site: exponential decay", abs: true }
-];
-function drawMini() {
-  $("mini").innerHTML = SHAPES.map((sh, i) => `<div class="m"><h3>${sh.t}</h3><div class="f">${sh.f}</div><svg id="mini${i}" width="100%" height="110"></svg><p>${sh.note}</p></div>`).join("");
-  SHAPES.forEach((sh, i) => {
-    const svg = $("mini" + i), W = svg.clientWidth || 220, H = 110, pl = 6, pr = 6, pt = 8, pb = 18;
-    const ns = Array.from({ length: NMAX }, (_, k) => k + 1);
-    const vals = ns.map(sh.fn), vals2 = sh.fn2 ? ns.map(sh.fn2) : [];
-    const max = Math.max(...vals, ...vals2), min = Math.min(0, ...vals);
-    const x = n => pl + (n - 1) / (NMAX - 1) * (W - pl - pr);
-    const y = v => pt + (1 - (v - min) / (max - min || 1)) * (H - pt - pb);
-    let s = `<line x1="${pl}" x2="${W - pr}" y1="${y(min)}" y2="${y(min)}" stroke="var(--grid)"/>`;
-    [[1,"start"],[4,"middle"],[8,"end"]].forEach(([n,a]) => s += `<text x="${x(n)}" y="${H - 4}" font-size="10" text-anchor="${a}" fill="var(--text-muted)">N=${n}</text>`);
-    s += `<line x1="${x(N)}" x2="${x(N)}" y1="${pt}" y2="${H - pb}" stroke="var(--text-muted)" stroke-dasharray="3 3"/>`;
-    if (sh.fn2) s += `<polyline points="${ns.map(n => x(n) + "," + y(sh.fn2(n))).join(" ")}" fill="none" stroke="${sh.c}" stroke-width="2" stroke-dasharray="5 4"/>`;
-    s += `<polyline points="${ns.map(n => x(n) + "," + y(sh.fn(n))).join(" ")}" fill="none" stroke="${sh.c}" stroke-width="2" stroke-linejoin="round"/>`;
-    s += `<circle cx="${x(N)}" cy="${y(sh.fn(N))}" r="4" fill="${sh.c}" stroke="var(--surface-2)" stroke-width="2"/>`;
-    const v = sh.fn(N);
-    const lab = sh.abs ? (sh.t.startsWith("Service") ? Math.round(v * 100) + "%" : sh.t.startsWith("Total") ? (v * 100 < 0.01 ? "<0.01%" : +(v * 100).toPrecision(2) + "%") : v.toFixed(0)) : v.toFixed(2) + "×";
-    const lx = Math.min(Math.max(x(N), 28), W - 28);
-    s += `<text x="${lx}" y="${Math.max(y(v) - 8, 10)}" font-size="11" font-weight="600" text-anchor="middle" fill="var(--text-primary)">${lab}</text>`;
-    svg.innerHTML = s;
-  });
-}
-function drawNstar() {
-  const D = P.demand / 10, a = P.out1 * D * P.fuel, b = P.fixed + P.inStep * D * P.fuel;
-  const ns = Math.pow(a / (2 * b), 2 / 3);
-  const rows = all(), opt = rows.reduce((p, q) => q.total < p.total ? q : p);
-  $("nstar").innerHTML = `<div class="muted">With your current assumptions: a = outbound at N=1 = <b>${a.toFixed(1)}</b>, b = fixed per DC + inbound per extra DC = <b>${b.toFixed(1)}</b></div>
-    <div class="big">N* ≈ (${a.toFixed(1)} / ${(2 * b).toFixed(1)})<sup>⅔</sup> ≈ ${ns.toFixed(2)}</div>
-    <div class="muted">The inventory term (c√N) pulls the true optimum lower. The full model above gives <b>N = ${opt.n}</b>. Use this formula for a quick estimate before you run the numbers.</div>`;
-}
-
-// ---------- derivation tables ----------
-function drawMult() {
-  const Ns = [1, 2, 3, 4, 6, 8, 9, 16];
-  const cols = [
-    ["Safety/cycle stock<br>√N", n => Math.sqrt(n).toFixed(2) + "×"],
-    ["Distance<br>1/√N", n => (1 / Math.sqrt(n)).toFixed(2) + "×"],
-    ["Outbound<br>N^−0.6", n => Math.pow(n, -0.6).toFixed(2) + "×"],
-    ["Outbound<br>0.25+0.75/√N", n => (0.25 + 0.75 / Math.sqrt(n)).toFixed(2) + "×"],
-    ["Fixed<br>N", n => n + "×"],
-    ["Fixed<br>N^0.7", n => Math.pow(n, 0.7).toFixed(2) + "×"],
-    ["Coverage<br>1−0.4^N", n => { const v = (1 - Math.pow(0.4, n)) * 100; return (v >= 99 ? v.toFixed(1) : Math.round(v)) + "%"; }],
-    ["Lanes<br>N(N−1)/2", n => n * (n - 1) / 2],
-    ["Outage<br>0.1^N", n => { const v = Math.pow(0.1, n) * 100; return v < 0.001 ? "≈0" : +v.toPrecision(2) + "%"; }]
-  ];
-  let h = "<tr><th>N</th>" + cols.map(c => `<th>${c[0]}</th>`).join("") + "</tr>";
-  Ns.forEach(n => h += `<tr class="${n === N ? "cur" : ""}"><td>${n}</td>` + cols.map(c => `<td>${c[1](n)}</td>`).join("") + "</tr>");
-  $("multTbl").innerHTML = h;
-}
-function drawWalk() {
-  const D = P.demand / 10, r1 = calc(1), r = calc(N);
-  const lines = [
-    ["Outbound", r1.out, r.out, `${r1.out.toFixed(1)} × ${N}^−0.6 = ${r1.out.toFixed(1)} × ${Math.pow(N, -0.6).toFixed(3)}`],
-    ["Inbound", r1.inb, r.inb, `${r1.inb.toFixed(1)} + ${(P.inStep * D * P.fuel).toFixed(2)} × (${N} − 1)`],
-    ["Inventory", r1.inv, r.inv, `${r1.inv.toFixed(1)} × √${N} = ${r1.inv.toFixed(1)} × ${Math.sqrt(N).toFixed(3)}`],
-    ["Fixed", r1.fix, r.fix, `${P.fixed} × ${N}`],
-  ];
-  let h = `<tr><th>Cost</th><th>At N = 1</th><th>How it scales</th><th>At N = ${N}</th><th>Multiplier</th><th>Change</th></tr>`;
-  lines.forEach(([n, a, b, f]) => {
-    const d = b - a;
-    h += `<tr><td>${n}</td><td>${m(a)}</td><td style="text-align:left;font-family:ui-monospace,Consolas,monospace;font-size:12px">${f}</td><td><b>${m(b)}</b></td><td>${(b / a).toFixed(2)}×</td><td class="${d > 0 ? "pos" : "neg"}">${d >= 0 ? "+" : "−"}${m(Math.abs(d))}</td></tr>`;
-  });
-  const dt = r.total - r1.total;
-  h += `<tr class="cur"><td>Total</td><td>${m(r1.total)}</td><td></td><td><b>${m(r.total)}</b></td><td>${(r.total / r1.total).toFixed(2)}×</td><td class="${dt > 0 ? "pos" : "neg"}">${dt >= 0 ? "+" : "−"}${m(Math.abs(dt))}</td></tr>`;
-  h += `<tr><td>2-day coverage</td><td>${r1.cover}%</td><td style="text-align:left;font-size:12px">saturating</td><td><b>${r.cover}%</b></td><td></td><td>+${(r.cover - r1.cover).toFixed(1)} pts</td></tr>`;
-  $("walkTbl").innerHTML = h;
-}
-function drawMarg() {
-  const rows = all();
-  let h = `<tr><th>Step</th><th>Δ Outbound</th><th>Δ Inbound</th><th>Δ Inventory</th><th>Δ Fixed</th><th>Δ Total</th><th>Δ Coverage</th><th>Cost per extra pt of coverage</th></tr>`;
-  let stopped = false;
-  for (let i = 1; i < NMAX; i++) {
-    const a = rows[i - 1], b = rows[i];
-    const d = k => b[k] - a[k];
-    const f = v => `<td class="${v > 0 ? "pos" : "neg"}">${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}</td>`;
-    const dc = b.cover - a.cover, dt = d("total");
-    const stop = !stopped && dt > 0; if (stop) stopped = true;
-    h += `<tr class="${stop ? "stop" : ""} ${b.n === N ? "cur" : ""}"><td>${a.n} → ${b.n}</td>${f(d("out"))}${f(d("inb"))}${f(d("inv"))}${f(d("fix"))}<td class="${dt > 0 ? "pos" : "neg"}"><b>${dt >= 0 ? "+" : "−"}${Math.abs(dt).toFixed(2)}</b></td><td>+${dc.toFixed(1)} pts</td><td>${dt > 0 ? "$" + (dt / dc).toFixed(2) + "M" : "saves money"}</td></tr>`;
-  }
-  $("margTbl").innerHTML = h;
-}
-
 syncInputs(); render(); };
   b.dataset.name = name; $("scen").appendChild(b);
 });
-FIELDS.forEach(([k, lab, , step]) => {
+FIELDS.forEach(([k, lab, , step, grp]) => {
   const l = document.createElement("label");
   l.innerHTML = `${lab}<input type="number" step="${step}" id="f_${k}">`;
-  $("inputs").appendChild(l);
+  $(grp === "x" ? "inputs2" : "inputs").appendChild(l);
   l.querySelector("input").oninput = e => { const v = parseFloat(e.target.value); if (!isNaN(v)) { P[k] = v; scen = ""; render(); } };
 });
 function syncInputs() { FIELDS.forEach(([k]) => $("f_" + k).value = P[k]); }
@@ -616,6 +621,7 @@ function render() {
     ["Inbound", m(cur.inb), N > 1 ? d(cur.inb, base.inb) : "", "var(--s2)"],
     ["Inventory", m(cur.inv), N > 1 ? d(cur.inv, base.inv) : "", "var(--s3)"],
     ["Fixed", m(cur.fix), N > 1 ? d(cur.fix, base.fix) : "", "var(--s4)"],
+    ["Other (section 5)", m(cur.oth), N > 1 ? d(cur.oth, base.oth) : "cycle, handling, risk…", "var(--text-muted)"],
     ["2-day coverage", cur.cover + "%", "target " + P.target + "%", null],
     ["Avg distance to customer", Math.round(cur.dist) + " mi", "≈ " + (cur.dist / 500 + 0.5).toFixed(1) + " days transit", null]
   ];
@@ -634,15 +640,15 @@ function render() {
   $("verdict").innerHTML = msg;
 
   // table
-  let h = `<tr><th>N</th><th>Outbound</th><th>Inbound</th><th>Inventory</th><th>Fixed</th><th>Total</th><th>2-day cov.</th><th>vs today</th></tr>`;
+  let h = `<tr><th>N</th><th>Outbound</th><th>Inbound</th><th>Inventory</th><th>Fixed</th><th>Other</th><th>Total</th><th>2-day cov.</th><th>vs today</th></tr>`;
   rows.forEach(r => {
     const tags = (r.n === costOpt.n ? `<span class="tag c">cost-optimal</span>` : "") + (rec && r.n === rec.n ? `<span class="tag s">recommended</span>` : "");
-    h += `<tr class="${r.n === N ? "cur" : ""}"><td>${r.n}${tags}</td><td>${r.out.toFixed(1)}</td><td>${r.inb.toFixed(1)}</td><td>${r.inv.toFixed(1)}</td><td>${r.fix.toFixed(1)}</td><td><b>${r.total.toFixed(1)}</b></td><td>${r.cover}%</td><td>${r.n === 1 ? "—" : (r.total - base.total >= 0 ? "+" : "−") + Math.abs(r.total - base.total).toFixed(1)}</td></tr>`;
+    h += `<tr class="${r.n === N ? "cur" : ""}"><td>${r.n}${tags}</td><td>${r.out.toFixed(1)}</td><td>${r.inb.toFixed(1)}</td><td>${r.inv.toFixed(1)}</td><td>${r.fix.toFixed(1)}</td><td>${r.oth.toFixed(1)}</td><td><b>${r.total.toFixed(1)}</b></td><td>${r.cover}%</td><td>${r.n === 1 ? "—" : (r.total - base.total >= 0 ? "+" : "−") + Math.abs(r.total - base.total).toFixed(1)}</td></tr>`;
   });
   $("tbl").innerHTML = h;
 
   drawChart(rows, costOpt, rec);
-  drawMini(); drawNstar(); drawMult(); drawWalk(); drawMarg();
+  drawMini(); drawNstar(); drawMult(); drawWalk(); drawMarg(); drawTerms(); drawCases();
 }
 
 // ---------- chart ----------
@@ -749,11 +755,11 @@ function drawMini() {
 }
 function drawNstar() {
   const D = P.demand / 10, a = P.out1 * D * P.fuel, b = P.fixed + P.inStep * D * P.fuel;
-  const ns = Math.pow(a / (2 * b), 2 / 3);
+  const ns = Math.pow(0.6 * a / b, 1 / 1.6);
   const rows = all(), opt = rows.reduce((p, q) => q.total < p.total ? q : p);
   $("nstar").innerHTML = `<div class="muted">With your current assumptions: a = outbound at N=1 = <b>${a.toFixed(1)}</b>, b = fixed per DC + inbound per extra DC = <b>${b.toFixed(1)}</b></div>
-    <div class="big">N* ≈ (${a.toFixed(1)} / ${(2 * b).toFixed(1)})<sup>⅔</sup> ≈ ${ns.toFixed(2)}</div>
-    <div class="muted">The inventory term (c√N) pulls the true optimum lower. The full model above gives <b>N = ${opt.n}</b>. Use this formula for a quick estimate before you run the numbers.</div>`;
+    <div class="big">N* ≈ (0.6 × ${a.toFixed(1)} / ${b.toFixed(1)})<sup>1/1.6</sup> ≈ ${ns.toFixed(2)}</div>
+    <div class="muted">The inventory term (c√N) pulls the true optimum lower, and the extra costs in section 5 move it too. The full model above gives <b>N = ${opt.n}</b>. Use this formula for a quick estimate before you run the numbers.</div>`;
 }
 
 // ---------- derivation tables ----------
@@ -781,11 +787,12 @@ function drawWalk() {
     ["Inbound", r1.inb, r.inb, `${r1.inb.toFixed(1)} + ${(P.inStep * D * P.fuel).toFixed(2)} × (${N} − 1)`],
     ["Inventory", r1.inv, r.inv, `${r1.inv.toFixed(1)} × √${N} = ${r1.inv.toFixed(1)} × ${Math.sqrt(N).toFixed(3)}`],
     ["Fixed", r1.fix, r.fix, `${P.fixed} × ${N}`],
+    ["Other", r1.oth, r.oth, "cycle + handling + lanes + risk + one-time (section 5)"],
   ];
   let h = `<tr><th>Cost</th><th>At N = 1</th><th>How it scales</th><th>At N = ${N}</th><th>Multiplier</th><th>Change</th></tr>`;
   lines.forEach(([n, a, b, f]) => {
     const d = b - a;
-    h += `<tr><td>${n}</td><td>${m(a)}</td><td style="text-align:left;font-family:ui-monospace,Consolas,monospace;font-size:12px">${f}</td><td><b>${m(b)}</b></td><td>${(b / a).toFixed(2)}×</td><td class="${d > 0 ? "pos" : "neg"}">${d >= 0 ? "+" : "−"}${m(Math.abs(d))}</td></tr>`;
+    h += `<tr><td>${n}</td><td>${m(a)}</td><td style="text-align:left;font-family:ui-monospace,Consolas,monospace;font-size:12px">${f}</td><td><b>${m(b)}</b></td><td>${a ? (b / a).toFixed(2) + "×" : "—"}</td><td class="${d > 0 ? "pos" : "neg"}">${d >= 0 ? "+" : "−"}${m(Math.abs(d))}</td></tr>`;
   });
   const dt = r.total - r1.total;
   h += `<tr class="cur"><td>Total</td><td>${m(r1.total)}</td><td></td><td><b>${m(r.total)}</b></td><td>${(r.total / r1.total).toFixed(2)}×</td><td class="${dt > 0 ? "pos" : "neg"}">${dt >= 0 ? "+" : "−"}${m(Math.abs(dt))}</td></tr>`;
@@ -794,7 +801,7 @@ function drawWalk() {
 }
 function drawMarg() {
   const rows = all();
-  let h = `<tr><th>Step</th><th>Δ Outbound</th><th>Δ Inbound</th><th>Δ Inventory</th><th>Δ Fixed</th><th>Δ Total</th><th>Δ Coverage</th><th>Cost per extra pt of coverage</th></tr>`;
+  let h = `<tr><th>Step</th><th>Δ Outbound</th><th>Δ Inbound</th><th>Δ Inventory</th><th>Δ Fixed</th><th>Δ Other</th><th>Δ Total</th><th>Δ Coverage</th><th>Cost per extra pt of coverage</th></tr>`;
   let stopped = false;
   for (let i = 1; i < NMAX; i++) {
     const a = rows[i - 1], b = rows[i];
@@ -802,9 +809,82 @@ function drawMarg() {
     const f = v => `<td class="${v > 0 ? "pos" : "neg"}">${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}</td>`;
     const dc = b.cover - a.cover, dt = d("total");
     const stop = !stopped && dt > 0; if (stop) stopped = true;
-    h += `<tr class="${stop ? "stop" : ""} ${b.n === N ? "cur" : ""}"><td>${a.n} → ${b.n}</td>${f(d("out"))}${f(d("inb"))}${f(d("inv"))}${f(d("fix"))}<td class="${dt > 0 ? "pos" : "neg"}"><b>${dt >= 0 ? "+" : "−"}${Math.abs(dt).toFixed(2)}</b></td><td>+${dc.toFixed(1)} pts</td><td>${dt > 0 ? "$" + (dt / dc).toFixed(2) + "M" : "saves money"}</td></tr>`;
+    h += `<tr class="${stop ? "stop" : ""} ${b.n === N ? "cur" : ""}"><td>${a.n} → ${b.n}</td>${f(d("out"))}${f(d("inb"))}${f(d("inv"))}${f(d("fix"))}${f(d("oth"))}<td class="${dt > 0 ? "pos" : "neg"}"><b>${dt >= 0 ? "+" : "−"}${Math.abs(dt).toFixed(2)}</b></td><td>+${dc.toFixed(1)} pts</td><td>${dt > 0 ? "$" + (dt / dc).toFixed(2) + "M" : "saves money"}</td></tr>`;
   }
   $("margTbl").innerHTML = h;
+}
+
+// ---------- general equation, priced live ----------
+function drawTerms() {
+  const D = P.demand / 10, r1 = calc(1), r = calc(N), mono = 'style="text-align:left;font-family:ui-monospace,Consolas,monospace;font-size:12px"';
+  const terms = [
+    ["Outbound", 1, "Trucking to customers", "Out₁ · N^(−0.6)", "out", "var(--s1)"],
+    ["Inbound", 1, "Trucking into the DCs", "In₁ + ΔI · (N − 1)", "inb", "var(--s2)"],
+    ["Safety stock", 1, "Buffer for demand swings", "h · v · SS₁ · √N", "inv", "var(--s3)"],
+    ["Fixed", 1, "Running the buildings", "F · N", "fix", "var(--s4)"],
+    ["Cycle stock", 0, "Stock from order batches (EOQ)", "h · v · Q₁/2 · √N", "cyc", "var(--s3)"],
+    ["Handling", 0, "Touching each case (big but flat)", "H (flat)", "hand", "var(--text-muted)"],
+    ["Complexity", 0, "Coordinating DC-to-DC lanes", "κ · N(N − 1)/2", "cplx", "var(--text-muted)"],
+    ["Disruption risk", 0, "Expected loss if every DC is down", "L · p^N", "risk", "var(--text-muted)"],
+    ["One-time cost", 0, "Opening new DCs, per year", "O · (N − 1) / years", "once", "var(--text-muted)"]
+  ];
+  let h = `<tr><th>Term</th><th>Weight</th><th>What it is</th><th style="text-align:left">Formula</th><th>At N = 1</th><th>At N = ${N}</th><th>Share at N = ${N}</th><th>Change</th></tr>`;
+  terms.forEach(([t, major, w, f, k, c]) => {
+    const dv = r[k] - r1[k];
+    h += `<tr><td><i class="sw" style="background:${c};margin-right:6px"></i>${t}</td><td style="text-align:left">${major ? '<span class="tag maj">Major</span>' : '<span class="tag min">Minor</span>'}</td><td style="text-align:left">${w}</td><td ${mono}>${f}</td><td>${m(r1[k])}</td><td><b>${m(r[k])}</b></td><td>${Math.round(100 * r[k] / r.total)}%</td><td class="${dv > 0 ? "pos" : "neg"}">${Math.abs(dv) < 0.005 ? "—" : (dv > 0 ? "+" : "−") + m(Math.abs(dv))}</td></tr>`;
+  });
+  const dt = r.total - r1.total;
+  h += `<tr class="cur"><td>Total cost</td><td></td><td></td><td></td><td>${m(r1.total)}</td><td><b>${m(r.total)}</b></td><td>100%</td><td class="${dt > 0 ? "pos" : "neg"}">${(dt >= 0 ? "+" : "−") + m(Math.abs(dt))}</td></tr>`;
+  $("termsTbl").innerHTML = h;
+}
+
+// ---------- decision cases: add a case by adding an entry here ----------
+const minBy = (rows, f) => rows.length ? rows.reduce((a, b) => f(b) < f(a) ? b : a) : null;
+const maxBy = (rows, f) => rows.length ? rows.reduce((a, b) => f(b) > f(a) ? b : a) : null;
+const CASES = [
+  { name: "Lowest cost",
+    q: () => "No delivery promise. What's the cheapest network?",
+    rule: () => "Minimize total cost",
+    pick: rows => minBy(rows, r => r.total),
+    say: r => `The cheapest network is ${r.n} DC${r.n > 1 ? "s" : ""}, but check the promise before recommending it.` },
+  { name: "Meet the 2-day promise",
+    q: () => `${P.target}% of demand within 2 days`,
+    rule: () => "Cheapest N with 2-day coverage ≥ target",
+    pick: rows => minBy(rows.filter(r => r.cover >= P.target), r => r.total),
+    say: r => `${r.n} DCs is the cheapest network that keeps the promise.` },
+  { name: "Next-day promise",
+    q: () => `${P.target1}% of demand within 1 day`,
+    rule: () => "Cheapest N with 1-day coverage ≥ target",
+    pick: rows => minBy(rows.filter(r => r.cover1 >= P.target1), r => r.total),
+    say: r => `A next-day promise pushes the network to ${r.n} DCs. Promise speed, not cost, sets N here.` },
+  { name: "Maximize profit",
+    q: () => P.uplift ? `Each point of 2-day coverage earns $${P.uplift}M/yr of margin` : "Faster delivery wins sales (set margin per point first)",
+    rule: () => "Maximize margin from coverage − total cost",
+    pick: rows => maxBy(rows, r => P.uplift * r.cover - r.total),
+    say: r => P.uplift ? `Counting the sales that faster delivery wins, ${r.n} DCs earns the most.` : "With margin per point = 0 this is the same as lowest cost." },
+  { name: "Best service within budget",
+    q: () => `Spend no more than ${m(P.budget || calc(1).total)} a year${P.budget ? "" : " (today's cost)"}`,
+    rule: () => "Highest 2-day coverage with cost ≤ budget (cheaper wins a tie)",
+    pick: rows => { const cap = P.budget || calc(1).total, ok = rows.filter(r => r.total <= cap + 1e-9);
+                    return ok.length ? ok.reduce((a, b) => b.cover > a.cover || (b.cover === a.cover && b.total < a.total) ? b : a) : null; },
+    say: r => `Within budget, ${r.n} DCs gives the best service: ${r.cover}% within 2 days.` },
+  { name: "Survive losing a DC",
+    q: () => `No DC holds more than ${P.maxShare}% of volume, and keep the 2-day promise`,
+    rule: () => "Cheapest N with 1/N ≤ max share and 2-day coverage ≥ target",
+    pick: rows => minBy(rows.filter(r => 100 / r.n <= P.maxShare && r.cover >= P.target), r => r.total),
+    say: r => `For resilience, ${r.n} DCs means losing one costs at most ${Math.round(100 / r.n)}% of capacity.` }
+];
+function drawCases() {
+  const rows = all(), cheapest = minBy(rows, r => r.total);
+  let h = `<tr><th>Case</th><th>The question</th><th>Rule</th><th style="text-align:right">Pick</th><th style="text-align:right">Total cost</th><th style="text-align:right">2-day / 1-day</th><th style="text-align:right">vs lowest cost</th><th>What to say</th></tr>`;
+  CASES.forEach(c => {
+    const r = c.pick(rows);
+    const num = 'style="text-align:right;font-variant-numeric:tabular-nums"';
+    if (!r) { h += `<tr><td><b>${c.name}</b></td><td>${c.q()}</td><td>${c.rule()}</td><td ${num} colspan="4">No N up to ${NMAX} works</td><td>Relax the rule, or the network design itself has to change (more sites, faster modes).</td></tr>`; return; }
+    const prem = r.total - cheapest.total;
+    h += `<tr class="${r.n === N ? "cur" : ""}"><td><b>${c.name}</b></td><td>${c.q()}</td><td>${c.rule()}</td><td ${num}><b>N = ${r.n}</b></td><td ${num}>${m(r.total)}</td><td ${num}>${r.cover}% / ${r.cover1}%</td><td ${num} class="${prem > 0.005 ? "pos" : ""}">${prem > 0.005 ? "+" + m(prem) : "—"}</td><td>${c.say(r)}</td></tr>`;
+  });
+  $("casesTbl").innerHTML = h;
 }
 
 syncInputs(); render();
