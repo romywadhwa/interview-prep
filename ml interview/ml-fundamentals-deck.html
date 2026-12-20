@@ -254,7 +254,7 @@
       <div style="display:flex; justify-content:space-between; align-items:center; gap:16px">
         <div class="legend">
           <span class="t-sup">Supervised</span><span class="t-unsup">Unsupervised</span>
-          <span class="t-ens">Ensemble (inside supervised)</span><span class="t-later later">Later</span>
+          <span class="t-ens">Ensembles: combine many single models; do regression &amp; classification</span><span class="t-later later">Later</span>
           <span class="leaf">Algorithm</span>
         </div>
         <span class="muted small">Click a category to collapse / expand · "+N" = N hidden</span>
@@ -276,7 +276,7 @@
           <li>Two task types:
             <b>Regression</b> predicts a continuous number (price, demand).
             <b>Classification</b> predicts a discrete class (spam / not spam, digit 0–9).</li>
-          <li>Examples: credit default, churn, medical diagnosis, image recognition, sales forecasting.</li>
+          <li>Two ways to build the model: a <b>single model</b>, or an <b>ensemble</b> that combines many single models (usually decision trees). <b>Both</b> approaches handle regression <i>and</i> classification.</li>
         </ul>
         <div class="tip"><b>Say it like this:</b> "Supervised learning means learning with an answer key. We know the target during training, so we can measure the error directly and generalize to new data."</div>
       </div>
@@ -355,7 +355,7 @@
           <tr><td>Ensembles</td><td><span class="tag">Both</span></td><td>Combine many models (covered in the ensemble section) →</td></tr>
         </table>
       </div>
-      <div class="tree" data-root="ml" data-open="ml,sup,regression,classification,both" data-focus="sup"></div>
+      <div class="tree" data-root="ml" data-open="ml,sup,single,regression,classification,both" data-focus="single"></div>
     </div>
   </section>
 
@@ -799,14 +799,17 @@
    ===================================================================== */
 const TREE = {
   id: 'ml', label: 'Machine Learning', tone: 'root', children: [
+    // Supervised is split by HOW the model is built: one model, or many combined.
+    // Single models are then grouped by the task they solve; ensembles do both tasks.
     { id: 'sup', label: 'Supervised', tone: 'sup', children: [
-      { id: 'regression', label: 'Regression', children: [
-        'Linear Regression', 'Ridge / Lasso / ElasticNet', 'Polynomial Regression' ] },
-      { id: 'classification', label: 'Classification', children: [
-        'Logistic Regression', 'Naive Bayes' ] },
-      { id: 'both', label: 'Both (reg + class)', children: [
-        'K-Nearest Neighbors', 'Decision Tree (CART)', 'SVM (SVC / SVR)', 'Neural Networks' ] },
-      { id: 'ens', label: 'Ensemble', tone: 'ens', children: [
+      { id: 'single', label: 'Single models', children: [
+        { id: 'regression', label: 'Regression', children: [
+          'Linear Regression', 'Ridge / Lasso / ElasticNet', 'Polynomial Regression' ] },
+        { id: 'classification', label: 'Classification', children: [
+          'Logistic Regression', 'Naive Bayes' ] },
+        { id: 'both', label: 'Both (reg + class)', children: [
+          'K-Nearest Neighbors', 'Decision Tree (CART)', 'SVM (SVC / SVR)', 'Neural Networks' ] } ] },
+      { id: 'ens', label: 'Ensembles (reg + class)', tone: 'ens', children: [
         { id: 'bagging', label: 'Bagging', children: [ 'Bagged Trees', 'Random Forest', 'Extra Trees' ] },
         { id: 'boosting', label: 'Boosting', children: [
           'AdaBoost', 'Gradient Boosting (GBM)', 'XGBoost', 'LightGBM', 'CatBoost' ] },

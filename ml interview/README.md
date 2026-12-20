@@ -149,6 +149,7 @@ Add `data-zoom` to an `<svg>` or `<div>`:
 
 ### Content guidelines
 
+- **Clarity over cleverness: the reader must never be confused.** In the tree, every level groups its children by **one** idea only. For example, Supervised is split by *how the model is built* (Single models vs Ensembles), and Single models is then split by *task* (Regression / Classification / Both). Never put two different groupings side by side. If something applies in several places (e.g. ensembles do both regression and classification), say so in the label or in the text.
 - **Interview-first:** a definition, then why it matters, then where it's used, then a one-line "say it like this".
 - Be precise. Wrong facts are worse than missing ones, so double-check formulas and numbers.
 - Put new interview questions on the matching `qa-*` slide, or add a new Q&A slide in the `Interview Q&A` section.
