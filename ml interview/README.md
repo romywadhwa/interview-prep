@@ -16,6 +16,7 @@ Double-click `ml-fundamentals-deck.html`, or open it in any modern browser (Chro
 | Jump to the **Index** | `I` or the ☰ button. Every entry on the index slide is a link. |
 | Refresh (stays on the current slide) | `R` or ↻ |
 | Dark / light mode | `D` |
+| Change theme (presets: Auto, Light, Dark, Sepia, Midnight; custom page / slide / accent colours) | `T` or the 🎨 Theme button. Saved in your browser; "Reset to default" undoes it. |
 | Zoom a diagram | Scroll or pinch on it. Drag to pan, double-click to reset, ⤢ to expand to the full slide, `Esc` to close. |
 | Expand / collapse a tree branch | Click a category node |
 | Link to a slide | Use its id in the URL, e.g. `ml-fundamentals-deck.html#bagging` or `#roc-auc`. Numbers work too (`#7`). |
@@ -93,6 +94,8 @@ To give a new section its own colour, add it to `SECTION_TONE` in the script.
 | `.card` inside `.grid2` | 2×2 cards |
 | `table.t` + `.tag` | Comparison tables with small pill labels |
 | `.qa` + `<details><summary>Q</summary><p>A</p></details>` | Click-to-reveal Q&A. Add `<button class="qa-all">Reveal all</button>` to the `<h2>`. |
+
+To add a **theme preset**, copy the `:root[data-theme="sepia"]` CSS block, change the colours, and add a matching entry to `PRESETS` in the script.
 
 Colours come from CSS variables (`--s1`…`--s4`, `--text-primary`, `--surface-1`, …), which handle both light and dark mode. **Use the variables, not hex codes.**
 

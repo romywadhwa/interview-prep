@@ -21,7 +21,7 @@
     Click any category node in a tree to expand / collapse it live.
   • Zoom: every tree is zoomable; add `data-zoom` to any other diagram element.
     Scroll/pinch = zoom, drag = pan, double-click = reset, ⤢ = expand, Esc = close.
-  • Keys: → / Space / PgDn = next, ← / PgUp = previous, Home / End, D = dark/light, R / ↻ = refresh, I / ☰ = index.
+  • Keys: → / Space / PgDn = next, ← / PgUp = previous, Home / End, D = dark/light, T / 🎨 = theme panel, R / ↻ = refresh, I / ☰ = index.
 -->
 <style>
   .viz-root {
@@ -33,7 +33,7 @@
     --good: #0a7a3b; --good-bg: #e3f4ea; --warn: #9a5b00; --warn-bg: #fdf1dc;
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .viz-root {
+    :root:not([data-theme]) .viz-root {                 /* "Auto" theme follows the OS setting */
       color-scheme: dark;
       --page: #111110; --surface-1: #1a1a19; --surface-2: #232321; --border: #33332f;
       --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #8f8e86;
@@ -50,6 +50,40 @@
     --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
     --good: #5fd18e; --good-bg: #16301f; --warn: #f0b24a; --warn-bg: #33270f;
   }
+  :root[data-theme="sepia"] .viz-root {
+    color-scheme: light;
+    --page: #ebe1cf; --surface-1: #faf4e8; --surface-2: #f2e9d8; --border: #ddd0b8;
+    --text-primary: #2b2118; --text-secondary: #5a4a39; --text-muted: #857360;
+    --grid: #e8dcc6; --edge: #c9b89b; --accent: #a0522d;
+    --s1: #2a6fc0; --s2: #d0602c; --s3: #1a9a6c; --s4: #c98a00;
+    --good: #2f7a3b; --good-bg: #e4efd9; --warn: #8a5a00; --warn-bg: #f8ebcf;
+  }
+  :root[data-theme="midnight"] .viz-root {
+    color-scheme: dark;
+    --page: #070d1a; --surface-1: #0f1729; --surface-2: #16213a; --border: #24314f;
+    --text-primary: #e7edf8; --text-secondary: #b4c0d8; --text-muted: #7d8bab;
+    --grid: #1b2742; --edge: #364766; --accent: #5b9cf0;
+    --s1: #4a90e8; --s2: #e0683a; --s3: #22b07f; --s4: #d6a020;
+    --good: #62d394; --good-bg: #12301f; --warn: #f0b24a; --warn-bg: #33270f;
+  }
+
+  /* ---------- theme panel ---------- */
+  .theme-panel { position: absolute; right: 56px; bottom: 50px; width: 320px; z-index: 60; display: none;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
+    box-shadow: 0 16px 50px rgba(0,0,0,.25); font-size: 13.5px; }
+  .theme-panel.open { display: block; }
+  .theme-panel h4 { margin: 0 0 8px; font-size: 15px; }
+  .theme-panel .sub { margin: 10px 0 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--text-muted); font-weight: 700; }
+  .presets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .presets button { border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text-primary); border-radius: 10px;
+    padding: 6px 2px 5px; cursor: pointer; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .presets button.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .presets i { width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(128,128,128,.4); }
+  .crow { display: flex; align-items: center; justify-content: space-between; padding: 4px 0; color: var(--text-secondary); }
+  .crow input[type=color] { width: 44px; height: 26px; border: 1px solid var(--border); border-radius: 6px; padding: 1px; background: var(--surface-2); cursor: pointer; }
+  .theme-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+  .theme-actions button { border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); border-radius: 8px; padding: 4px 12px; cursor: pointer; font-size: 12.5px; }
+  .theme-actions button:hover, .presets button:hover { border-color: var(--accent); }
 
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; }
@@ -235,7 +269,7 @@
         <a class="card t-eval" href="#confusion-matrix"><b>Evaluation</b><span class="muted">Confusion matrix, ROC, AUC</span></a>
         <a class="card" href="#qa-fundamentals" style="--tone: var(--accent)"><b>Interview Q&amp;A</b><span class="muted">34 common questions</span></a>
       </div>
-      <p class="muted small" style="margin-top:28px"><a href="#index" style="color: var(--accent); font-weight: 650">Open the full index →</a> · Use ← → or Space to navigate · D toggles dark mode · R or ↻ refreshes · scroll on any diagram to zoom</p>
+      <p class="muted small" style="margin-top:28px"><a href="#index" style="color: var(--accent); font-weight: 650">Open the full index →</a> · Use ← → or Space to navigate · D toggles dark mode · T or 🎨 changes the theme · R or ↻ refreshes · scroll on any diagram to zoom</p>
     </div>
   </section>
 
@@ -779,9 +813,24 @@
     </div>
   </section>
 
+  <div class="theme-panel" id="theme-panel" role="dialog" aria-label="Theme settings">
+    <h4>Theme</h4>
+    <div class="sub">Presets</div>
+    <div class="presets" id="presets"></div>
+    <div class="sub">Custom colours</div>
+    <label class="crow">Page background (around the slide)<input type="color" id="c-page"></label>
+    <label class="crow">Slide background<input type="color" id="c-slide"></label>
+    <label class="crow">Accent colour (links, highlights)<input type="color" id="c-accent"></label>
+    <div class="theme-actions">
+      <span class="muted small">Saved in this browser</span>
+      <button id="theme-reset">Reset to default</button>
+    </div>
+  </div>
+
   <div class="foot">
     <span id="ftitle">ML Interview Prep · Part 1</span>
     <div class="nav">
+      <button id="theme-btn" class="lbtn" aria-label="Theme" title="Theme (T)">🎨 Theme</button>
       <button id="home" class="lbtn" aria-label="Index" title="Index (I)">☰ Index</button>
       <button id="reload" class="lbtn" aria-label="Refresh" title="Refresh (R) — stays on this slide">↻ Refresh</button>
       <button id="prev" aria-label="Previous slide">‹</button>
@@ -1232,6 +1281,71 @@ function show(i) {
   history.replaceState(null, '', '#' + (slides[cur].dataset.id || cur + 1));
 }
 
+/* ============================ themes ============================
+   Presets are complete looks (CSS blocks at the top). Custom colours are
+   layered on top as inline CSS variables and saved in localStorage.     */
+const THEME_KEY = 'mlDeckTheme';
+const PRESETS = [                                       // id, label, preview page colour, preview slide colour
+  ['auto', 'Auto', '#f4f3f0', '#111110'], ['light', 'Light', '#f4f3f0', '#fcfcfb'], ['dark', 'Dark', '#111110', '#1a1a19'],
+  ['sepia', 'Sepia', '#ebe1cf', '#faf4e8'], ['midnight', 'Midnight', '#070d1a', '#0f1729']];
+let theme = { preset: 'auto' };
+try { theme = Object.assign(theme, JSON.parse(localStorage.getItem(THEME_KEY) || '{}')); } catch (e) {}
+
+const isDarkHex = h => {
+  const n = parseInt(h.slice(1), 16);
+  return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 < 0.5;
+};
+const presetIsDark = p => p === 'dark' || p === 'midnight' ||
+  (p === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+
+function applyTheme() {
+  const root = document.documentElement, st = document.body.style;
+  if (theme.preset === 'auto') delete root.dataset.theme; else root.dataset.theme = theme.preset;
+  ['--page', '--surface-1', '--surface-2', '--border', '--accent'].forEach(v => st.removeProperty(v));
+  if (theme.page) st.setProperty('--page', theme.page);
+  if (theme.slide) {                                    // derive panel + border shades from the chosen slide colour
+    st.setProperty('--surface-1', theme.slide);
+    st.setProperty('--surface-2', `color-mix(in srgb, ${theme.slide} 92%, var(--text-primary))`);
+    st.setProperty('--border', `color-mix(in srgb, ${theme.slide} 82%, var(--text-primary))`);
+  }
+  if (theme.accent) st.setProperty('--accent', theme.accent);
+  try { localStorage.setItem(THEME_KEY, JSON.stringify(theme)); } catch (e) {}
+  syncThemePanel();
+}
+function syncThemePanel() {
+  document.querySelectorAll('#presets button').forEach(b => b.classList.toggle('on', b.dataset.p === theme.preset));
+  const cs = getComputedStyle(document.body), hex = v => cs.getPropertyValue(v).trim();
+  document.getElementById('c-page').value = theme.page || hex('--page');
+  document.getElementById('c-slide').value = theme.slide || hex('--surface-1');
+  document.getElementById('c-accent').value = theme.accent || hex('--accent');
+}
+(function buildThemePanel() {
+  const host = document.getElementById('presets');
+  PRESETS.forEach(([id, label, a, b]) => {
+    const btn = document.createElement('button');
+    btn.dataset.p = id;
+    btn.title = id === 'auto' ? 'Follow your system light / dark setting' : label;
+    btn.innerHTML = `<i style="background: linear-gradient(135deg, ${a} 50%, ${b} 50%)"></i>${label}`;
+    btn.onclick = () => { theme = { preset: id }; applyTheme(); };   // a preset is a complete look: clears custom colours
+    host.append(btn);
+  });
+  document.getElementById('c-page').addEventListener('input', e => { theme.page = e.target.value; applyTheme(); });
+  document.getElementById('c-accent').addEventListener('input', e => { theme.accent = e.target.value; applyTheme(); });
+  document.getElementById('c-slide').addEventListener('input', e => {
+    theme.slide = e.target.value;
+    // keep text readable: a dark slide colour needs light text and vice versa
+    if (isDarkHex(theme.slide) !== presetIsDark(theme.preset)) theme.preset = isDarkHex(theme.slide) ? 'dark' : 'light';
+    applyTheme();
+  });
+  document.getElementById('theme-reset').onclick = () => { theme = { preset: 'auto' }; applyTheme(); };
+  const panel = document.getElementById('theme-panel'), btn = document.getElementById('theme-btn');
+  btn.onclick = e => { e.stopPropagation(); panel.classList.toggle('open'); syncThemePanel(); };
+  document.addEventListener('click', e => {
+    if (panel.classList.contains('open') && !panel.contains(e.target)) panel.classList.remove('open');
+  });
+})();
+applyTheme();
+
 document.getElementById('home').onclick = () => show(slides.findIndex(s => s.dataset.id === 'index'));
 document.getElementById('reload').onclick = () => location.reload();   // the URL hash keeps the current slide
 document.getElementById('prev').onclick = () => show(cur - 1);
@@ -1240,15 +1354,17 @@ addEventListener('keydown', e => {
   if (e.target.closest('summary, input, textarea, [contenteditable="true"]')) return;
   const open = document.querySelector('.zbox.zmax');
   if (e.key === 'Escape' && open) { setMax(open, false); return; }
+  if (e.key === 'Escape') { document.getElementById('theme-panel').classList.remove('open'); return; }
+  if (e.key === 't' || e.key === 'T') { document.getElementById('theme-btn').click(); return; }
   if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); show(cur + 1); }
   else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); show(cur - 1); }
   else if (e.key === 'Home') show(0);
   else if (e.key === 'i' || e.key === 'I') show(slides.findIndex(s => s.dataset.id === 'index'));
   else if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey) location.reload();
   else if (e.key === 'End') show(slides.length - 1);
-  else if (e.key === 'd' || e.key === 'D') {
-    const dark = getComputedStyle(document.body).colorScheme === 'dark';
-    document.documentElement.dataset.theme = dark ? 'light' : 'dark';
+  else if (e.key === 'd' || e.key === 'D') {            // quick light/dark flip (drops a custom slide colour)
+    theme = { ...theme, preset: presetIsDark(theme.preset) ? 'light' : 'dark', slide: undefined };
+    applyTheme();
   }
 });
 addEventListener('resize', fit);
